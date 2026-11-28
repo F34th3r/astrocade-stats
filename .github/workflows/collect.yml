@@ -1,0 +1,57 @@
+name: collect
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"      # quick run every 30 minutes; every 2 hours it is a full run
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "quick or full"
+        default: "full"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the mode
+        id: mode
+        run: |
+          MODE=quick
+          H=$(date -u +%H); M=$(date -u +%M)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then MODE="${{ inputs.mode }}";
+          elif [ $((10#$H % 2)) -eq 0 ] && [ $((10#$M)) -lt 30 ]; then MODE=full; fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
+      - name: Collect
+        run: python3 collect.py --mode ${{ steps.mode.outputs.mode }} --out out
+
+      - name: Store the file in the "data" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view data >/dev/null 2>&1 || gh release create data --title "Collected data" --notes "Files written by the collector. The tracker on the PC downloads and imports them."
+          gh release upload data out/*.jsonl.gz --clobber
+          # keep 10 days of files
+          cutoff=$(date -u -d '10 days ago' +%Y%m%d)
+          gh release view data --json assets --jq '.assets[].name' | while read -r f; do
+            d=${f%%-*}
+            if [ "$d" \< "$cutoff" ]; then gh release delete-asset data "$f" -y; fi
+          done
+
+      - name: Save the creator list and a daily heartbeat
+        run: |
+          date -u +%F > last_run.txt
+          git config user.name "collector"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add last_run.txt creators.txt
+          git diff --cached --quiet || (git commit -m "Update creator list / heartbeat" && git push)
