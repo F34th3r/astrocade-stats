@@ -14,6 +14,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from tracker import lockpage  # noqa: E402
 from tracker import alerts, categories, db, forecast, insights, stats, traffic  # noqa: E402
 from tracker.collector import load_config  # noqa: E402
 
@@ -100,7 +101,7 @@ SHIM = r"""
 <script>
 /* Snapshot mode: answer the dashboard's /api requests from the files published next to this page. */
 (() => {
-  const DATA = Promise.all([fetch("snapshot.json").then((r) => r.json()), fetch("details.json").then((r) => r.json())]);
+  const DATA = window.__astroData || Promise.all([fetch("snapshot.json").then((r) => r.json()), fetch("details.json").then((r) => r.json())]);
   const realFetch = window.fetch.bind(window);
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
   const NOT_HERE = "This works in the tracker app on your PC, not in the snapshot.";
@@ -194,7 +195,7 @@ SNAP_CSS = """
 """
 
 
-def build_page():
+def build_page(locked=False):
     with open(os.path.join(STATIC, "index.html"), encoding="utf-8") as f:
         html = f.read()
     with open(os.path.join(STATIC, "style.css"), encoding="utf-8") as f:
@@ -206,13 +207,14 @@ def build_page():
     head = ('<title>Astrocade Tracker</title>\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
             '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">\n'
-            f"<style>\n{css}\n{SNAP_CSS}\n</style>\n")
+            f"<style>\n{css}\n{SNAP_CSS}\n{lockpage.CSS if locked else ''}\n</style>\n")
     # inline JS must not contain a closing script tag
     app = app.replace("</script", "<\\/script")
-    return (head + body + f'<script src="{CHART_JS}"></script>\n' + SHIM + f"<script>\n{app}\n</script>\n")
+    lock = (lockpage.HTML + lockpage.JS) if locked else ""
+    return (head + body + lock + f'<script src="{CHART_JS}"></script>\n' + SHIM + f"<script>\n{app}\n</script>\n")
 
 
-def main(out=None, con=None):
+def main(out=None, con=None, locked=False):
     cfg = load_config()
     con = con or db.connect(readonly=True)
     OUT_DIR = out or OUT
@@ -222,7 +224,7 @@ def main(out=None, con=None):
         with open(os.path.join(OUT_DIR, name), "w", encoding="utf-8") as f:
             json.dump(obj, f, default=str, separators=(",", ":"))
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
-        f.write(build_page())
+        f.write(build_page(locked))
     sizes = {n: round(os.path.getsize(os.path.join(OUT_DIR, n)) / 1e6, 2) for n in ("index.html", "snapshot.json", "details.json")}
     print(json.dumps({"out": OUT_DIR, "sizes_mb": sizes, "games": len(snap["games"]["rows"]),
                       "game_details": len(details["games"]), "creator_details": len(details["creators"]),

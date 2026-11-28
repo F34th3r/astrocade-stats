@@ -26,32 +26,17 @@ def step(name, fn):
 
 
 def protect():
-    """Encrypt the website's data (AES-256-GCM, key in the DATA_KEY secret); only the Cloudflare
-    gatekeeper can decrypt it. The bare GitHub Pages address only redirects to the gatekeeper."""
-    import base64
-    key = os.environ.get("DATA_KEY")
-    site = os.path.join(ROOT, "site")
-    gate = os.environ.get("WORKER_URL", "").strip()
-    with open(os.path.join(site, "index.html"), "w", encoding="utf-8") as f:
-        f.write(f'<!doctype html><meta charset="utf-8"><title>Astrocade Tracker</title>'
-                f'<meta http-equiv="refresh" content="0;url={gate or "about:blank"}">'
-                f'<p style="font-family:system-ui">This site needs an access code: <a href="{gate}">{gate}</a></p>')
-    if not key:
+    """Lock the website: encrypt its data with a new key and add one slot per active access code
+    (tracker/access.py). Without DATA_KEY (a local test) the data stays readable."""
+    if not os.environ.get("DATA_KEY"):
         return "no DATA_KEY: data left unencrypted (local test)"
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    aes = AESGCM(base64.b64decode(key))
-    for name in ("snapshot.json", "details.json"):
-        p = os.path.join(site, "app", name)
-        with open(p, "rb") as f:
-            data = f.read()
-        nonce = os.urandom(12)
-        with open(p + ".enc", "wb") as f:
-            f.write(nonce + aes.encrypt(nonce, data, None))
-        os.remove(p)
-    return "data encrypted"
+    from tracker import access
+    access.write_pubkey()
+    return access.lock_site(os.path.join(ROOT, "site"))
 
 
 def main(files):
+    REBUILD = os.environ.get("REBUILD_ONLY") == "1"  # a new access code: only rebuild the website
     cfg = load_config()
     me = cfg["username"]
     con = db.connect()
@@ -72,16 +57,20 @@ def main(files):
         con.commit()
         return f"{n} game readings from {len(files)} file(s)"
     step("import", imp)
-    step("outside signals", lambda: external.collect(con, lock))
+    if not REBUILD:
+        step("outside signals", lambda: external.collect(con, lock))
 
     def daily():
         if time.time() - int(db.get_meta(con, "daily_ts", 0) or 0) > 3600:
             traffic.compute_daily(con)
             db.set_meta(con, "daily_ts", db.now())
             con.commit()
-    step("site-wide plays per day", daily)
-    step("comments, leaderboards, search", lambda: more_data.collect(con, lock, me))
-    step("outlook model", lambda: forecast.refresh(con, lock))
+    if not REBUILD:
+        step("site-wide plays per day", daily)
+    if not REBUILD:
+        step("comments, leaderboards, search", lambda: more_data.collect(con, lock, me))
+    if not REBUILD:
+        step("outlook model", lambda: forecast.refresh(con, lock))
 
     def platform():
         row = con.execute("SELECT COUNT(*), COALESCE(SUM(plays),0) FROM games WHERE plays IS NOT NULL AND gone=0").fetchone()
@@ -91,15 +80,18 @@ def main(files):
         con.execute("INSERT INTO runs(started, finished, kind, ok, note) VALUES(?,?,?,?,?)",
                     (db.now(), db.now(), "cloud", 1, ", ".join(os.path.basename(f) for f in files)))
         con.commit()
-    step("platform totals", platform)
-    if os.environ.get("WORKER_URL", "").strip() and os.environ.get("DATA_KEY"):
-        # access codes are switched on: encrypted data behind the Cloudflare gatekeeper
-        step("website", lambda: export_artifact.main(os.path.join(ROOT, "site", "app"), con))
-        step("encrypt website data", protect)
-    else:
-        step("website", lambda: export_artifact.main(os.path.join(ROOT, "site"), con))
+    if not REBUILD:
+        step("platform totals", platform)
+    step("website", lambda: export_artifact.main(os.path.join(ROOT, "site"), con, locked=bool(os.environ.get("DATA_KEY"))))
+    step("lock website data", protect)
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     con.close()
+    if os.environ.get("DATA_KEY"):
+        leaks = [n for n in ("snapshot.json", "details.json") if os.path.exists(os.path.join(ROOT, "site", n))]
+        if leaks or not os.path.exists(os.path.join(ROOT, "site", "access.json")):
+            # fail closed: never publish readable data
+            print(f"locking failed, not publishing (readable: {leaks})", flush=True)
+            sys.exit(1)
 
 
 if __name__ == "__main__":

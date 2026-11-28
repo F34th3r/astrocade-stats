@@ -3,10 +3,13 @@ name: collect
 on:
   schedule:
     - cron: "*/30 * * * *"      # every 30 minutes; every 2 hours it reads all creators
+  push:
+    branches: [main]
+    paths: ["access/grants/**"]  # a new or revoked access code: rebuild the website right away
   workflow_dispatch:
     inputs:
       mode:
-        description: "quick or full"
+        description: "quick, full or rebuild (website only)"
         default: "quick"
 
 permissions:
@@ -18,6 +21,10 @@ concurrency:
   group: collect
   cancel-in-progress: false
 
+# Nothing readable is published: the website data, the raw files in the "data" release, the
+# database backup and the database cache are all encrypted with keys derived from the DATA_KEY
+# secret. Access codes: see tracker/access.py. Never print data or codes in this log (it is public).
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -25,81 +32,109 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      DATA_KEY: ${{ secrets.DATA_KEY }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Pick the mode
         id: mode
         run: |
+          test -n "$DATA_KEY" || { echo "DATA_KEY secret is missing: refusing to run"; exit 1; }
           MODE=quick
           H=$(date -u +%H); M=$(date -u +%M)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then MODE="${{ inputs.mode }}";
+          if [ "${{ github.event_name }}" = "push" ]; then MODE=rebuild;
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then MODE="${{ inputs.mode }}";
           elif [ $((10#$H % 2)) -eq 0 ] && [ $((10#$M)) -lt 30 ]; then MODE=full; fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "mode: $MODE"
+          pip install --quiet cryptography
 
       - name: Collect
+        if: steps.mode.outputs.mode != 'rebuild'
         run: python3 collect.py --mode ${{ steps.mode.outputs.mode }} --out out
 
-      - name: Store the file in the "data" release (the PC tracker imports it)
+      - name: Store the file, encrypted, in the "data" release (the PC tracker imports it)
+        if: steps.mode.outputs.mode != 'rebuild'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view data >/dev/null 2>&1 || gh release create data --title "Collected data" --notes "Files written by the collector."
-          gh release upload data out/*.jsonl.gz --clobber
+          python3 -m tracker.access encrypt-raw out/*.jsonl.gz
+          gh release view data >/dev/null 2>&1 || gh release create data --title "Collected data" --notes "Encrypted files written by the collector."
+          gh release upload data out/*.jsonl.gz.enc --clobber
           cutoff=$(date -u -d '10 days ago' +%Y%m%d)
           gh release view data --json assets --jq '.assets[].name' | while read -r f; do
             d=${f%%-*}
             if [ "$d" \< "$cutoff" ]; then gh release delete-asset data "$f" -y; fi
           done
 
-      - name: Restore the database
+      - name: Restore the database (encrypted cache)
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: dbcache
+          key: dbenc-${{ github.run_id }}
+          restore-keys: dbenc-
+
+      - name: Restore the database (older unencrypted cache, one-time move)
+        if: steps.cache.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v4
         with:
           path: data
           key: db-${{ github.run_id }}
           restore-keys: db-
 
-      - name: Start from the latest backup if there is no database
+      - name: Open the database, or start from the latest backup
         env:
           GH_TOKEN: ${{ github.token }}
-          DATA_KEY: ${{ secrets.DATA_KEY }}
         run: |
+          if [ -f dbcache/data.tgz.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass env:DATA_KEY -in dbcache/data.tgz.enc | tar -xzf -
+          fi
           if [ ! -f data/astrocade.db ]; then
             mkdir -p data
-            if gh release download db -p astrocade.db.gz.enc -D data --clobber 2>/dev/null; then
-              openssl enc -d -aes-256-cbc -pbkdf2 -pass env:DATA_KEY -in data/astrocade.db.gz.enc -out data/astrocade.db.gz
-              rm data/astrocade.db.gz.enc
-            else
-              gh release download db -p astrocade.db.gz -D data --clobber
-            fi
+            gh release download db -p astrocade.db.gz.enc -D data --clobber
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass env:DATA_KEY -in data/astrocade.db.gz.enc -out data/astrocade.db.gz
+            rm data/astrocade.db.gz.enc
             gunzip -f data/astrocade.db.gz
           fi
           ls -la data
 
-      - name: Analyse and build the website
+      - name: Analyse and build the locked website
         env:
-          DATA_KEY: ${{ secrets.DATA_KEY }}
-          WORKER_URL: ${{ vars.WORKER_URL }}
+          REBUILD_ONLY: ${{ steps.mode.outputs.mode == 'rebuild' && '1' || '0' }}
         run: |
-          pip install --quiet cryptography
-          python3 build_site.py out/*.jsonl.gz
+          files=$(ls out/*.jsonl.gz 2>/dev/null || true)
+          python3 build_site.py $files
 
-      - name: Save the database
+      - name: Save the database (encrypted)
+        if: always() && hashFiles('data/astrocade.db') != ''
+        run: |
+          mkdir -p dbcache
+          tar -czf - data | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:DATA_KEY -out dbcache/data.tgz.enc
+          ls -la dbcache
+
+      - name: Upload the encrypted database cache
+        if: always() && hashFiles('dbcache/data.tgz.enc') != ''
         uses: actions/cache/save@v4
         with:
-          path: data
-          key: db-${{ github.run_id }}
+          path: dbcache
+          key: dbenc-${{ github.run_id }}
 
       - name: Daily database backup (encrypted)
         env:
           GH_TOKEN: ${{ github.token }}
-          DATA_KEY: ${{ secrets.DATA_KEY }}
         run: |
           if [ "$(date -u +%H)" = "03" ] && [ "$(date -u +%M | sed 's/^0//')" -lt 30 ]; then
             gzip -c data/astrocade.db | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:DATA_KEY -out astrocade.db.gz.enc
             gh release view db >/dev/null 2>&1 || gh release create db --title "Database backup" --notes "Encrypted daily backup of the database."
             gh release upload db astrocade.db.gz.enc --clobber
           fi
+
+      - name: Last check before publishing
+        run: |
+          test -f site/access.json || { echo "site is not locked"; exit 1; }
+          if ls site/*.json | grep -v 'site/access.json'; then echo "readable data in site/"; exit 1; fi
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -109,10 +144,16 @@ jobs:
         id: deploy
         uses: actions/deploy-pages@v4
 
-      - name: Save the creator list and a daily heartbeat
+      - name: Save the creator list, access-code changes and a daily heartbeat
         run: |
           date -u +%F > last_run.txt
           git config user.name "collector"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add last_run.txt creators.txt
-          git diff --cached --quiet || (git commit -m "Update creator list / heartbeat" && git push)
+          git add last_run.txt creators.txt access
+          git diff --cached --quiet && exit 0
+          git commit -m "Update creator list / heartbeat / access codes"
+          for i in 1 2 3; do
+            git pull --rebase --quiet && git push && exit 0
+            sleep 5
+          done
+          exit 1

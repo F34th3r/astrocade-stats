@@ -3,10 +3,14 @@
 config.json: "cloud": {"repo": "<github user>/<repo>"}. The collector stores one gzip JSON-lines
 file per run in the repo's "data" release; this downloads the ones not imported yet and merges
 them: snapshots are added at their own time (older ones fill gaps, nothing is overwritten), and a
-game's current numbers are updated only when the cloud record is newer."""
+game's current numbers are updated only when the cloud record is newer.
+
+The files are encrypted (.jsonl.gz.enc). To read them, put the DATA_KEY secret's value in
+data/data_key.txt (data/ is never committed) or in the DATA_KEY environment variable."""
 import gzip
 import json
 import logging
+import os
 import urllib.request
 
 from . import db, scraper
@@ -25,7 +29,16 @@ def _get(url, accept="application/json"):
 def list_files(repo):
     rel = json.loads(_get(f"https://api.github.com/repos/{repo}/releases/tags/data", "application/vnd.github+json"))
     return sorted(({"name": a["name"], "url": a["browser_download_url"]} for a in rel.get("assets", [])
-                   if a["name"].endswith(".jsonl.gz")), key=lambda a: a["name"])
+                   if a["name"].endswith((".jsonl.gz", ".jsonl.gz.enc"))), key=lambda a: a["name"])
+
+
+def _data_key():
+    k = os.environ.get("DATA_KEY", "").strip()
+    p = os.path.join(db.DATA_DIR, "data_key.txt")
+    if not k and os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            k = f.read().strip()
+    return k
 
 
 def import_file(con, raw_gz, me):
@@ -71,11 +84,18 @@ def sync(con, lock, cfg):
     if not repo:
         return None
     done = set(json.loads(db.get_meta(con, "cloud_imported", "[]") or "[]"))
+    key = _data_key()
     files = [f for f in list_files(repo) if f["name"] not in done]
+    if not key and any(f["name"].endswith(".enc") for f in files):
+        log.warning("cloud files are encrypted: put the DATA_KEY value in data/data_key.txt to import them")
+        files = [f for f in files if not f["name"].endswith(".enc")]
     total_g = total_c = 0
     for f in files:
         try:
             raw = _get(f["url"], "application/octet-stream")
+            if f["name"].endswith(".enc"):
+                from .access import decrypt_raw
+                raw = decrypt_raw(raw, f["name"][:-4], key)
         except Exception as e:
             log.warning("cloud file %s: %s", f["name"], e)
             continue
