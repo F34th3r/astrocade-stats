@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to delete old unencrypted database caches
   pages: write
   id-token: write
 
@@ -66,6 +67,19 @@ jobs:
           gh release view data --json assets --jq '.assets[].name' | while read -r f; do
             d=${f%%-*}
             if [ "$d" \< "$cutoff" ]; then gh release delete-asset data "$f" -y; fi
+          done
+
+      - name: Remove anything unencrypted (old release files and database caches)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for rel in data db; do
+            gh release view "$rel" --json assets --jq '.assets[].name' 2>/dev/null | while read -r f; do
+              case "$f" in *.enc) ;; *) gh release delete-asset "$rel" "$f" -y && echo "removed $rel/$f" ;; esac
+            done
+          done
+          gh cache list --key db- --limit 100 --json key --jq '.[].key' | while read -r k; do
+            case "$k" in dbenc-*) ;; db-*) gh cache delete "$k" && echo "removed cache $k" ;; esac
           done
 
       - name: Restore the database (encrypted cache)
