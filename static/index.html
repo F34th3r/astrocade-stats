@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astrocade Tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a78d6'/%3E%3Cpath d='M8 22l5-7 4 4 7-9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<script src="/vendor/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7"/><path d="M8 22l5-7 4 4 7-9"/></svg></span>
+    <span>Astrocade Tracker</span>
+  </div>
+  <nav class="tabs" id="tabs">
+    <a href="#overview" data-tab="overview">Overview</a>
+    <a href="#mygames" data-tab="mygames">My games</a>
+    <a href="#outlook" data-tab="outlook">Outlook</a>
+    <a href="#insights" data-tab="insights">Insights</a>
+    <a href="#watchlist" data-tab="watchlist">Watchlist</a>
+    <a href="#code" data-tab="code">Code</a>
+    <a href="#games" data-tab="games">Games</a>
+    <a href="#creators" data-tab="creators">Creators</a>
+    <a href="#categories" data-tab="categories">Categories</a>
+    <a href="#traffic" data-tab="traffic">Traffic</a>
+    <a href="#collector" data-tab="collector">Collector</a>
+  </nav>
+  <div class="status">
+    <span class="dot" id="statusDot"></span>
+    <span id="statusText">Loading…</span>
+    <button class="btn bell" id="alertBtn" title="Alerts and notification settings">🔔<span class="count" id="alertCount" hidden>0</span></button>
+    <button class="btn" id="quickBtn" title="Quick look at any creator (AltGr + Tab + Q)">Quick look</button>
+    <button class="btn" id="refreshBtn" title="Collect new data now">Refresh now</button>
+  </div>
+</header>
+
+<main id="app">
+  <!-- OVERVIEW -->
+  <section class="view" id="view-overview">
+    <a class="site-banner card" id="siteBanner" href="#traffic" hidden></a>
+    <div class="profile card" id="profileCard"></div>
+    <div class="kpis" id="myKpis"></div>
+    <div class="grid two">
+      <div class="card">
+        <div class="card-head"><h2>Total plays</h2><span class="muted small" id="seriesNote"></span></div>
+        <div class="chart-box"><canvas id="chartTotal"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Plays per hour</h2><span class="muted small">last 48 hours</span></div>
+        <div class="chart-box"><canvas id="chartHourly"></canvas></div>
+      </div>
+    </div>
+    <div class="card" id="placementsCard">
+      <div class="card-head"><h2>Your games in categories</h2><a href="#categories" class="link small">All categories →</a></div>
+      <div id="myPlacements"></div>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <div class="card-head"><h2>My top games</h2><a href="#mygames" class="link small">All my games →</a></div>
+        <div id="myTopGames"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Trending on Astrocade</h2><span class="muted small" id="trendNote"></span></div>
+        <div id="trendingList"></div>
+      </div>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <div class="card-head"><h2>Fastest growing games</h2><span class="muted small" id="risingGamesNote"></span></div>
+        <div id="risingGames"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Fastest growing creators</h2><span class="muted small" id="risingCreatorsNote"></span></div>
+        <div id="risingCreators"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MY GAMES -->
+  <section class="view" id="view-mygames" hidden>
+    <div class="page-head">
+      <div><h1>My games</h1><p class="muted" id="myGamesSub"></p></div>
+      <div class="controls">
+        <select id="myGamesSort" aria-label="Sort">
+          <option value="plays">Most plays</option>
+          <option value="gain_h1">Most gained – last hour</option>
+          <option value="gain">Most gained – last 24h</option>
+          <option value="gain_d7">Most gained – last 7 days</option>
+          <option value="shares">Most shares</option>
+          <option value="likes">Most likes</option>
+          <option value="newest">Newest</option>
+          <option value="outlook">Best outlook</option>
+        </select>
+      </div>
+    </div>
+    <div class="card"><div id="myGamesTable"></div></div>
+  </section>
+
+  <!-- OUTLOOK -->
+  <section class="view" id="view-outlook" hidden>
+    <div class="page-head">
+      <div><h1>Outlook</h1><p class="muted">Which games will grow, hold steady or lose players in the next days, predicted from everything the tracker has collected.</p></div>
+    </div>
+    <div class="card ol-hero" id="olHero"></div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Your plays per day</h2><span class="muted small">last 7 days and the next 7</span></div><div class="chart-box"><canvas id="chOutlook"></canvas></div></div>
+      <div class="card"><div class="card-head"><h2>How sure is this?</h2><span class="muted small" id="olModelNote"></span></div><div id="olModel"></div></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Your games</h2><span class="muted small">busiest first</span></div><div id="olMine"></div></div>
+    <div class="card ol-site" id="olSite"></div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>About to take off</h2><span class="muted small">expected to grow the most</span></div><div id="olRising"></div></div>
+      <div class="card"><div class="card-head"><h2>Biggest expected drops</h2><span class="muted small">plays per week at risk</span></div><div id="olFalling"></div></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Creators on the rise</h2><span class="muted small">at least 2,000 plays a week</span></div><div id="olCreators"></div></div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section class="view" id="view-insights" hidden>
+    <div class="page-head">
+      <div><h1>Insights</h1><p class="muted">Launches, what category spots are worth, trends, gaps, timing, your updates, comments and audience.</p></div>
+      <div class="controls"><a class="btn" href="/weekly.html" target="_blank" rel="noopener">Weekly report</a><button class="btn" id="weeklyNow" title="Render the weekly report now and send it to your alert channels">Send weekly report now</button></div>
+    </div>
+    <nav class="subnav" id="insNav"></nav>
+    <div id="insBody"></div>
+  </section>
+
+  <!-- WATCHLIST -->
+  <section class="view" id="view-watchlist" hidden>
+    <div class="page-head">
+      <div><h1>Watchlist</h1><p class="muted">Competitors and games you want to keep an eye on, next to you. Watched games are read live every cycle.</p></div>
+    </div>
+    <div class="card">
+      <form class="row" id="watchForm">
+        <input id="watchInput" placeholder="Creator name, or a game link" required>
+        <button class="btn primary" type="submit" data-kind="creator">Watch creator</button>
+        <button class="btn" type="submit" data-kind="game">Watch game</button>
+      </form>
+      <p class="small" id="watchMsg"></p>
+    </div>
+    <div class="card"><div class="card-head"><h2>Creators</h2><span class="muted small">you and everyone you watch</span></div><div id="wlCreators"></div></div>
+    <div class="card" id="wlChartCard" hidden><div class="card-head"><h2>Plays per day</h2><span class="muted small">last 14 days</span></div><div class="chart-box"><canvas id="chWatch"></canvas></div></div>
+    <div class="card"><div class="card-head"><h2>Games</h2></div><div id="wlGames"></div></div>
+  </section>
+
+  <!-- CODE -->
+  <section class="view" id="view-code" hidden>
+    <div class="page-head">
+      <div><h1>Code &amp; play</h1><p class="muted">The newest saved version of your projects (drafts included): read the code, search it and play it.</p></div>
+    </div>
+    <div class="code-layout">
+      <div class="card code-list"><div class="card-head"><h2>Projects</h2></div><div id="codeList"></div>
+        <p class="muted small" style="margin-top:10px">Drafts need your Astrocade login, which the tracker does not store. To fetch a newer version, ask Claude: <i>“fetch my newest game”</i> (or a game by name).</p></div>
+      <div id="codeMain"></div>
+    </div>
+  </section>
+
+  <!-- GAMES -->
+  <section class="view" id="view-games" hidden>
+    <div class="page-head">
+      <div><h1>Game ranking</h1><p class="muted" id="gamesSub"></p></div>
+      <div class="controls">
+        <input type="search" id="gamesSearch" placeholder="Search game or creator…">
+        <select id="gamesSort" aria-label="Sort">
+          <option value="plays">Most plays</option>
+          <option value="gain_h1">Most gained – last hour</option>
+          <option value="gain">Most gained – last 24h</option>
+          <option value="gain_d7">Most gained – last 7 days</option>
+          <option value="shares">Most shares</option>
+          <option value="likes">Most likes</option>
+          <option value="remixes">Most remixes</option>
+          <option value="comments">Most comments</option>
+          <option value="newest">Newest</option>
+          <option value="outlook">Best outlook</option>
+        </select>
+      </div>
+    </div>
+    <div class="card"><div id="gamesTable"></div><div class="pager" id="gamesPager"></div></div>
+  </section>
+
+  <!-- CREATORS -->
+  <section class="view" id="view-creators" hidden>
+    <div class="page-head">
+      <div><h1>Creator ranking</h1><p class="muted" id="creatorsSub"></p></div>
+      <div class="controls">
+        <input type="search" id="creatorsSearch" placeholder="Search creator…">
+        <select id="creatorsSort" aria-label="Sort">
+          <option value="plays">Total plays</option>
+          <option value="gain">Most gained – last 24h</option>
+          <option value="gain_d7">Most gained – last 7 days</option>
+          <option value="followers">Followers</option>
+          <option value="games">Number of games</option>
+        </select>
+      </div>
+    </div>
+    <div class="card"><div id="creatorsTable"></div><div class="pager" id="creatorsPager"></div></div>
+  </section>
+
+  <!-- CATEGORIES -->
+  <section class="view" id="view-categories" hidden>
+    <div class="page-head">
+      <div><h1>Categories</h1><p class="muted" id="catsSub"></p></div>
+    </div>
+    <div class="grid cats-top">
+      <div class="card">
+        <div class="card-head"><h2>Your games in categories</h2><span class="muted small">right now</span></div>
+        <div id="catMineNow"></div>
+        <div class="card-head" style="margin-top:16px"><h2>Last 7 days</h2><span class="muted small" id="catMineHours"></span></div>
+        <div id="catMineHistory"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Who has the most</h2><span class="muted small" id="leadersNote"></span></div>
+        <div id="catLeaders"></div>
+      </div>
+    </div>
+    <div class="cat-grid" id="catGrid"></div>
+  </section>
+
+  <!-- SITE TRAFFIC -->
+  <section class="view" id="view-traffic" hidden>
+    <div class="page-head">
+      <div><h1>Site traffic</h1><p class="muted">How astrocade.com as a whole is doing: plays, growth, outside signals and health.</p></div>
+    </div>
+    <div class="verdict card" id="verdict"></div>
+    <div class="card" id="siteFcCard" hidden>
+      <div class="card-head"><h2>Plays per day, whole site: last days and the next 7</h2><span class="muted small" id="siteFcNote"></span></div>
+      <div class="chart-box"><canvas id="chSiteFc"></canvas></div>
+      <p class="muted small" id="siteFcHow" style="margin-top:8px"></p>
+    </div>
+    <div id="trafficAlerts"></div>
+    <div class="kpis" id="trafficKpis"></div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Plays per day</h2><span class="muted small" id="dailyNote">all creators the tracker knows</span></div><div class="chart-box"><canvas id="chDaily"></canvas></div></div>
+      <div class="card"><div class="card-head"><h2>Plays per day, same creators</h2><span class="muted small" id="panelNote"></span></div><div class="chart-box"><canvas id="chPanel"></canvas></div></div>
+    </div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Global website rank</h2><span class="muted small">Tranco list · lower is better</span></div><div class="chart-box"><canvas id="chRank"></canvas></div></div>
+      <div class="card"><div class="card-head"><h2>People online in the Discord</h2><span class="muted small" id="discordNote"></span></div><div class="chart-box"><canvas id="chOnline"></canvas></div></div>
+    </div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>New games per day</h2><span class="muted small">recent days grow as new games are found</span></div><div class="chart-box"><canvas id="chNewGames"></canvas></div></div>
+      <div class="card"><div class="card-head"><h2>New creators per day</h2><span class="muted small">by their first published game</span></div><div class="chart-box"><canvas id="chNewCreators"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Site health</h2><span class="muted small">checked from this computer every 10 minutes</span></div>
+      <div id="healthTable"></div>
+      <div class="chart-box" style="height:200px;margin-top:12px"><canvas id="chLatency"></canvas></div>
+      <div id="incidents"></div>
+    </div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Apps and community</h2></div><div id="appsBox"></div></div>
+      <div class="card"><div class="card-head"><h2>In the news</h2><span class="muted small">Google News · Hacker News</span></div><div id="newsBox"></div></div>
+    </div>
+    <div class="card small muted" id="trafficSources"></div>
+  </section>
+
+  <!-- COLLECTOR -->
+  <section class="view" id="view-collector" hidden>
+    <div class="page-head"><div><h1>Data collection</h1><p class="muted">How and when the tracker reads astrocade.com.</p></div></div>
+    <div class="kpis" id="collectorKpis"></div>
+    <div class="grid two">
+      <div class="card">
+        <div class="card-head"><h2>Track a game</h2></div>
+        <p class="muted small">Paste any Astrocade game link. Tracked games are read live every cycle (new games of yours are found automatically when they appear in charts).</p>
+        <form id="trackForm" class="row">
+          <input id="trackInput" placeholder="https://www.astrocade.com/games/…/01M…" required>
+          <button class="btn primary" type="submit">Track</button>
+        </form>
+        <p class="small" id="trackMsg"></p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>How it works</h2></div>
+        <ul class="plain small">
+          <li>Every cycle reads the <b>Trending</b> and <b>Top picks</b> charts, and your games live.</li>
+          <li>It also re-reads every game in the public catalogue (sitemap) about every 4 hours, in small batches.</li>
+          <li>Growth columns compare every row over the same time span. Values between reads are interpolated.</li>
+          <li>Data is stored locally in <code>data/astrocade.db</code>. <a class="link" href="/api/export/games.csv">Export all games as CSV</a>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Recent collection runs</h2></div>
+      <div id="runsTable"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Detail drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-modal="true" role="dialog">
+  <button class="close" id="drawerClose" aria-label="Close">×</button>
+  <div id="drawerBody"></div>
+</aside>
+
+<div class="tooltip" id="tip" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

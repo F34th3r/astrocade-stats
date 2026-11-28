@@ -2,24 +2,29 @@ name: collect
 
 on:
   schedule:
-    - cron: "*/30 * * * *"      # quick run every 30 minutes; every 2 hours it is a full run
+    - cron: "*/30 * * * *"      # every 30 minutes; every 2 hours it reads all creators
   workflow_dispatch:
     inputs:
       mode:
         description: "quick or full"
-        default: "full"
+        default: "quick"
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: collect
   cancel-in-progress: false
 
 jobs:
-  collect:
+  run:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,18 +40,62 @@ jobs:
       - name: Collect
         run: python3 collect.py --mode ${{ steps.mode.outputs.mode }} --out out
 
-      - name: Store the file in the "data" release
+      - name: Store the file in the "data" release (the PC tracker imports it)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view data >/dev/null 2>&1 || gh release create data --title "Collected data" --notes "Files written by the collector. The tracker on the PC downloads and imports them."
+          gh release view data >/dev/null 2>&1 || gh release create data --title "Collected data" --notes "Files written by the collector."
           gh release upload data out/*.jsonl.gz --clobber
-          # keep 10 days of files
           cutoff=$(date -u -d '10 days ago' +%Y%m%d)
           gh release view data --json assets --jq '.assets[].name' | while read -r f; do
             d=${f%%-*}
             if [ "$d" \< "$cutoff" ]; then gh release delete-asset data "$f" -y; fi
           done
+
+      - name: Restore the database
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: db-${{ github.run_id }}
+          restore-keys: db-
+
+      - name: Start from the latest backup if there is no database
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f data/astrocade.db ]; then
+            mkdir -p data
+            gh release download db -p astrocade.db.gz -D data --clobber
+            gunzip -f data/astrocade.db.gz
+          fi
+          ls -la data
+
+      - name: Analyse and build the website
+        run: python3 build_site.py out/*.jsonl.gz
+
+      - name: Save the database
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: db-${{ github.run_id }}
+
+      - name: Daily database backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H)" = "03" ] && [ "$(date -u +%M | sed 's/^0//')" -lt 30 ]; then
+            gzip -c data/astrocade.db > astrocade.db.gz
+            gh release view db >/dev/null 2>&1 || gh release create db --title "Database backup" --notes "Daily backup of the database."
+            gh release upload db astrocade.db.gz --clobber
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publish the website
+        id: deploy
+        uses: actions/deploy-pages@v4
 
       - name: Save the creator list and a daily heartbeat
         run: |
