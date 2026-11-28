@@ -62,16 +62,27 @@ jobs:
       - name: Start from the latest backup if there is no database
         env:
           GH_TOKEN: ${{ github.token }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
         run: |
           if [ ! -f data/astrocade.db ]; then
             mkdir -p data
-            gh release download db -p astrocade.db.gz -D data --clobber
+            if gh release download db -p astrocade.db.gz.enc -D data --clobber 2>/dev/null; then
+              openssl enc -d -aes-256-cbc -pbkdf2 -pass env:DATA_KEY -in data/astrocade.db.gz.enc -out data/astrocade.db.gz
+              rm data/astrocade.db.gz.enc
+            else
+              gh release download db -p astrocade.db.gz -D data --clobber
+            fi
             gunzip -f data/astrocade.db.gz
           fi
           ls -la data
 
       - name: Analyse and build the website
-        run: python3 build_site.py out/*.jsonl.gz
+        env:
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+        run: |
+          pip install --quiet cryptography
+          python3 build_site.py out/*.jsonl.gz
 
       - name: Save the database
         uses: actions/cache/save@v4
@@ -79,14 +90,15 @@ jobs:
           path: data
           key: db-${{ github.run_id }}
 
-      - name: Daily database backup
+      - name: Daily database backup (encrypted)
         env:
           GH_TOKEN: ${{ github.token }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
         run: |
           if [ "$(date -u +%H)" = "03" ] && [ "$(date -u +%M | sed 's/^0//')" -lt 30 ]; then
-            gzip -c data/astrocade.db > astrocade.db.gz
-            gh release view db >/dev/null 2>&1 || gh release create db --title "Database backup" --notes "Daily backup of the database."
-            gh release upload db astrocade.db.gz --clobber
+            gzip -c data/astrocade.db | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:DATA_KEY -out astrocade.db.gz.enc
+            gh release view db >/dev/null 2>&1 || gh release create db --title "Database backup" --notes "Encrypted daily backup of the database."
+            gh release upload db astrocade.db.gz.enc --clobber
           fi
 
       - uses: actions/configure-pages@v5

@@ -25,6 +25,32 @@ def step(name, fn):
         print(f"{name}: FAILED {e}", flush=True)
 
 
+def protect():
+    """Encrypt the website's data (AES-256-GCM, key in the DATA_KEY secret); only the Cloudflare
+    gatekeeper can decrypt it. The bare GitHub Pages address only redirects to the gatekeeper."""
+    import base64
+    key = os.environ.get("DATA_KEY")
+    site = os.path.join(ROOT, "site")
+    gate = os.environ.get("WORKER_URL", "").strip()
+    with open(os.path.join(site, "index.html"), "w", encoding="utf-8") as f:
+        f.write(f'<!doctype html><meta charset="utf-8"><title>Astrocade Tracker</title>'
+                f'<meta http-equiv="refresh" content="0;url={gate or "about:blank"}">'
+                f'<p style="font-family:system-ui">This site needs an access code: <a href="{gate}">{gate}</a></p>')
+    if not key:
+        return "no DATA_KEY: data left unencrypted (local test)"
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    aes = AESGCM(base64.b64decode(key))
+    for name in ("snapshot.json", "details.json"):
+        p = os.path.join(site, "app", name)
+        with open(p, "rb") as f:
+            data = f.read()
+        nonce = os.urandom(12)
+        with open(p + ".enc", "wb") as f:
+            f.write(nonce + aes.encrypt(nonce, data, None))
+        os.remove(p)
+    return "data encrypted"
+
+
 def main(files):
     cfg = load_config()
     me = cfg["username"]
@@ -66,7 +92,12 @@ def main(files):
                     (db.now(), db.now(), "cloud", 1, ", ".join(os.path.basename(f) for f in files)))
         con.commit()
     step("platform totals", platform)
-    step("website", lambda: export_artifact.main(os.path.join(ROOT, "site"), con))
+    if os.environ.get("WORKER_URL", "").strip() and os.environ.get("DATA_KEY"):
+        # access codes are switched on: encrypted data behind the Cloudflare gatekeeper
+        step("website", lambda: export_artifact.main(os.path.join(ROOT, "site", "app"), con))
+        step("encrypt website data", protect)
+    else:
+        step("website", lambda: export_artifact.main(os.path.join(ROOT, "site"), con))
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     con.close()
 
