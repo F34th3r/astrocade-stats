@@ -155,8 +155,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      - name: Give GitHub a moment to register the upload
+        run: sleep 20
       - name: Publish the website
         id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Publish the website (second try)
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - name: Publish the website (second try)
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       - name: Save the creator list, access-code changes and a daily heartbeat
