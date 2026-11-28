@@ -2,7 +2,7 @@ name: collect
 
 on:
   schedule:
-    - cron: "*/30 * * * *"      # every 30 minutes; every 2 hours it reads all creators
+    - cron: "7,37 * * * *"       # every 30 minutes (off the busy :00/:30); every 2 hours it reads all creators
   push:
     branches: [main]
     paths: ["access/grants/**"]  # a new or revoked access code: rebuild the website right away
