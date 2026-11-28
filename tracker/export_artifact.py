@@ -204,7 +204,7 @@ def build_page(locked=False):
         app = f.read()
     body = html[html.index("<body>") + 6: html.index('<script src="/app.js"></script>')]
     body = body.replace('<span id="statusText">Loading…</span>', '<span id="statusText" hidden></span><span class="snap-note" id="snapNote">Snapshot</span>')
-    head = ('<title>Astrocade Tracker</title>\n'
+    head = ('<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Astrocade Tracker</title>\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
             '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">\n'
             f"<style>\n{css}\n{SNAP_CSS}\n{lockpage.CSS if locked else ''}\n</style>\n")
