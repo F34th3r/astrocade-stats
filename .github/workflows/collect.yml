@@ -59,6 +59,7 @@ jobs:
         if: steps.mode.outputs.mode != 'rebuild'
         env:
           GH_TOKEN: ${{ github.token }}
+          PC_KEY: ${{ secrets.PC_KEY }}
         run: |
           python3 -m tracker.access encrypt-raw out/*.jsonl.gz
           gh release view data >/dev/null 2>&1 || gh release create data --title "Collected data" --notes "Encrypted files written by the collector."

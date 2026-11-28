@@ -66,8 +66,13 @@ def grant_private_key():
     return X25519PrivateKey.from_private_bytes(_hkdf(_data_key(), b"astrocade-stats/grants/x25519"))
 
 
-def raw_file_key(data_key=None):
-    return _hkdf(data_key or _data_key(), b"astrocade-stats/raw-files")
+def raw_file_key(key_text=None):
+    """Key for the raw collector files. The workflow uses the PC_KEY secret when it is set (you
+    know its value, so your PC can read the files), otherwise DATA_KEY."""
+    if key_text is None:
+        pc = os.environ.get("PC_KEY", "").strip()
+        key_text = pc.encode() if pc else _data_key()
+    return _hkdf(key_text, b"astrocade-stats/raw-files")
 
 
 def _raw_pub(pk):
@@ -202,7 +207,7 @@ def encrypt_raw(paths):
 
 
 def decrypt_raw(blob, name, data_key):
-    """name = the file name without .enc. data_key = the DATA_KEY text."""
+    """name = the file name without .enc. data_key = the PC_KEY text (or DATA_KEY if PC_KEY was never set)."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     if blob[:4] != b"AST1":
         raise ValueError("not an encrypted collector file")

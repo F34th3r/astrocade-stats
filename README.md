@@ -22,4 +22,5 @@ are removed by the next build. Everything this repo publishes (website data, raw
 "data" release, database backup and cache) is encrypted with keys derived from the `DATA_KEY`
 secret, so reading or copying the repo gives no data. Details: `tracker/access.py`.
 
-Your PC tracker reads the encrypted raw files when `data/data_key.txt` holds the `DATA_KEY` value.
+Your PC tracker reads the encrypted raw files when `data/pc_key.txt` holds the value of the `PC_KEY`
+secret (a key you chose; the workflow encrypts the raw files with it).

@@ -5,8 +5,8 @@ file per run in the repo's "data" release; this downloads the ones not imported 
 them: snapshots are added at their own time (older ones fill gaps, nothing is overwritten), and a
 game's current numbers are updated only when the cloud record is newer.
 
-The files are encrypted (.jsonl.gz.enc). To read them, put the DATA_KEY secret's value in
-data/data_key.txt (data/ is never committed) or in the DATA_KEY environment variable."""
+The files are encrypted (.jsonl.gz.enc). To read them, put the PC_KEY secret's value in
+data/pc_key.txt (data/ is never committed) or in the PC_KEY environment variable."""
 import gzip
 import json
 import logging
@@ -33,11 +33,12 @@ def list_files(repo):
 
 
 def _data_key():
-    k = os.environ.get("DATA_KEY", "").strip()
-    p = os.path.join(db.DATA_DIR, "data_key.txt")
-    if not k and os.path.exists(p):
-        with open(p, encoding="utf-8") as f:
-            k = f.read().strip()
+    k = os.environ.get("PC_KEY", "").strip()
+    for name in ("pc_key.txt", "data_key.txt"):
+        p = os.path.join(db.DATA_DIR, name)
+        if not k and os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                k = f.read().strip()
     return k
 
 
@@ -87,7 +88,7 @@ def sync(con, lock, cfg):
     key = _data_key()
     files = [f for f in list_files(repo) if f["name"] not in done]
     if not key and any(f["name"].endswith(".enc") for f in files):
-        log.warning("cloud files are encrypted: put the DATA_KEY value in data/data_key.txt to import them")
+        log.warning("cloud files are encrypted: put the PC_KEY value in data/pc_key.txt to import them")
         files = [f for f in files if not f["name"].endswith(".enc")]
     total_g = total_c = 0
     for f in files:
