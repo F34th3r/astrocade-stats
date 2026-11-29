@@ -393,3 +393,22 @@ pre.dcv-code { height: 460px; max-height: none; margin: 0; }
 .method-box summary { cursor: pointer; }
 .method-box p { margin: 8px 0 0; }
 @media (max-width: 640px) { .hide-sm { display: none; } }
+.usd { display: block; font-size: 11px; color: var(--good); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.list .item .val .span, .u { overflow-wrap: anywhere; }
+
+/* My games analytics */
+.mg-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.mg-tools .seg { display: inline-flex; padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; gap: 2px; }
+.mg-tools .seg button { all: unset; cursor: pointer; padding: 6px 11px; border-radius: 7px; font-size: 13px; color: var(--text-2); }
+.mg-tools .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(16,24,40,.08); font-weight: 600; }
+.mg-tools select { max-width: 100%; min-width: 0; flex: 1 1 180px; }
+.chart-box.tall { height: 320px; }
+.trend-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.trend-group { border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: grid; gap: 4px; align-content: start; }
+.tg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.tg-item { all: unset; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; padding: 6px 6px; border-radius: 7px; font-size: 13px; }
+.tg-item:hover, .tg-item.on { background: var(--accent-soft); }
+.tg-item .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-item .v { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tg-item .v .up { color: var(--good); } .tg-item .v .down { color: var(--bad); }
+.tg-empty { padding: 4px 6px; }

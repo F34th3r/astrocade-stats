@@ -36,9 +36,21 @@
   const hourStr = (ts) => new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const spanLabel = (h) => (h >= 48 ? Math.round(h / 24) + " d" : h >= 1 ? (h < 10 ? h.toFixed(1) : Math.round(h)) + " h" : Math.max(1, Math.round(h * 60)) + " min");
 
-  function gainCell(v) {
+  // ---------- money estimate: every play is worth RATE (from your Astrocade numbers, see the Money tab)
+  let RATE = null, CUR = "$";
+  const usd = (plays, dec) => {
+    if (!RATE || plays === null || plays === undefined || !isFinite(plays)) return "";
+    const v = plays * RATE, a = Math.abs(v);
+    const d = dec ?? (a < 10 ? 2 : 0);
+    const n = a >= 1e6 ? (v / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M" : a >= 1e4 ? (v / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+    return /^[A-Za-z]/.test(CUR) ? `${n} ${CUR}` : CUR + n;
+  };
+  const usdLine = (plays, pre = "≈ ") => (usd(plays) ? `<span class="usd">${pre}${usd(plays)}</span>` : "");
+  const usdTail = (plays) => (usd(plays) ? ` · ≈ ${usd(plays)}` : "");
+
+  function gainCell(v, money = false) {
     if (v === null || v === undefined) return `<span class="gain zero" title="Not enough history for this game yet">–</span>`;
-    return `<span class="${v > 0 ? "gain" : "gain zero"}">${v > 0 ? "+" : ""}${fmt(v)}</span>`;
+    return `<span class="${v > 0 ? "gain" : "gain zero"}">${v > 0 ? "+" : ""}${fmt(v)}</span>${money && v > 0 ? usdLine(v, "+") : ""}`;
   }
   const NAMES = { h1: "Last hour", d1: "Last 24h", d7: "Last 7 days" };
   // header cell for a growth column; shows the span actually measured while history is still short
@@ -71,7 +83,7 @@
   const sureWord = (p) => { const q = Math.max(p, 1 - p); return q >= 0.9 ? "very likely" : q >= 0.75 ? "likely" : "uncertain"; };
   function siteSentence(f) {
     const dir = f.per_day_trend >= 0 ? "rising" : "falling";
-    return `Plays per day are ${dir} about ${Math.abs(f.per_day_trend * 100).toFixed(1)}% a day (same ${fmt(f.creators)} creators, last ${f.days} days). If that continues: <b>≈ ${compact(f.next7)}</b> plays in the next 7 days, <b>${pct(f.change)}</b> vs the last 7 (likely ${compact(f.next7_lo)}–${compact(f.next7_hi)}).`;
+    return `Plays per day are ${dir} about ${Math.abs(f.per_day_trend * 100).toFixed(1)}% a day (same ${fmt(f.creators)} creators, last ${f.days} days). If that continues: <b>≈ ${compact(f.next7)}</b> plays in the next 7 days${usd(f.next7) ? " (≈ " + usd(f.next7) + " paid to creators at your rate)" : ""}, <b>${pct(f.change)}</b> vs the last 7 (likely ${compact(f.next7_lo)}–${compact(f.next7_hi)}).`;
   }
 
   function outlookPill(o, { showPct = true } = {}) {
@@ -118,7 +130,7 @@
       data: { datasets: [{ label, data, borderColor: COLOR.accent, backgroundColor: COLOR.accentFill, fill: true, borderWidth: 2, tension: 0.25, pointRadius: data.length < 30 ? 3 : 0, pointHoverRadius: 5, pointBackgroundColor: COLOR.accent }] },
       options: {
         maintainAspectRatio: false, animation: false, interaction: { mode: "nearest", axis: "x", intersect: false },
-        plugins: { legend: { display: false }, tooltip: tooltipOpts((c) => `${label}: ${fmt(c.parsed.y)}`) },
+        plugins: { legend: { display: false }, tooltip: tooltipOpts((c) => `${label}: ${fmt(c.parsed.y)}${/plays/i.test(label) ? usdTail(c.parsed.y) : ""}`) },
         scales: {
           x: { type: "linear", min: data[0]?.x, max: data[data.length - 1]?.x, grid: { display: false }, border: { color: COLOR.grid }, ticks: { maxTicksLimit: 6, callback: (v) => (span > 2 * 86400 ? new Date(v * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : hourStr(v)) } },
           y: { grid: { color: COLOR.grid }, border: { display: false }, ticks: { maxTicksLimit: 5, callback: (v) => compact(v) } },
@@ -137,7 +149,7 @@
       data: { datasets: [{ label, data, backgroundColor: points.map((p) => (p[2] === "partial" ? "rgba(42,120,214,.4)" : COLOR.accent)), borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", barPercentage: 0.82, categoryPercentage: 1 }] },
       options: {
         maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: false }, tooltip: { ...tooltipOpts((c) => `${fmt(c.parsed.y)} plays${points[c.dataIndex][2] ? " (hour in progress)" : ""}`), callbacks: { title: (it) => { const t = it[0].parsed.x - 1800; return `${timeStr(t)} – ${hourStr(t + 3600)}`; }, label: (c) => `${fmt(c.parsed.y)} plays${points[c.dataIndex][2] ? " (hour in progress)" : ""}` } } },
+        plugins: { legend: { display: false }, tooltip: { ...tooltipOpts((c) => `${fmt(c.parsed.y)} plays${points[c.dataIndex][2] ? " (hour in progress)" : ""}`), callbacks: { title: (it) => { const t = it[0].parsed.x - 1800; return `${timeStr(t)} – ${hourStr(t + 3600)}`; }, label: (c) => `${fmt(c.parsed.y)} plays${usdTail(c.parsed.y)}${points[c.dataIndex][2] ? " (hour in progress)" : ""}` } } },
         scales: {
           x: { type: "linear", offset: false, grid: { display: false }, border: { color: COLOR.grid }, ticks: { maxTicksLimit: 8, callback: (v) => hourStr(v) } },
           y: { beginAtZero: true, grid: { color: COLOR.grid }, border: { display: false }, ticks: { maxTicksLimit: 5, callback: (v) => compact(v) } },
@@ -163,11 +175,11 @@
       <tr class="click ${g.is_mine ? "mine" : ""}" data-game="${g.game_id}">
         <td class="rank">${startRank === null ? fmt(g.rank) : startRank + i}</td>
         <td><div class="game-cell">${img(g.thumbnail, "thumb")}<div><div class="t">${esc(g.title || "Untitled")}${g.is_mine ? '<span class="badge you">You</span>' : ""}${g.review_status === "rejected" ? '<span class="badge warn">Rejected</span>' : ""}</div>${showCreator ? `<div class="u">@${esc(g.username)}</div>` : `<div class="u">Rank #${fmt(g.rank)} on Astrocade</div>`}</div></div></td>
-        <td class="r num"><b>${fmt(g.plays)}</b></td>
-        <td class="r">${gainCell(g.h1)}</td>
-        <td class="r">${gainCell(g.d1)}</td>
-        ${compactCols ? "" : `<td class="r">${gainCell(g.d7)}</td>
-        <td class="r num">${g.rate === null || g.rate === undefined ? "–" : fmt(g.rate)}</td>
+        <td class="r num"><b>${fmt(g.plays)}</b>${usdLine(g.plays)}</td>
+        <td class="r">${gainCell(g.h1, true)}</td>
+        <td class="r">${gainCell(g.d1, true)}</td>
+        ${compactCols ? "" : `<td class="r">${gainCell(g.d7, true)}</td>
+        <td class="r num">${g.rate === null || g.rate === undefined ? "–" : fmt(g.rate)}${g.rate ? usdLine(g.rate) : ""}</td>
         <td class="r num">${fmt(g.shares)}</td>
         <td class="r num">${fmt(g.likes)}</td>`}
         <td>${outlookPill(g.outlook)}</td>
@@ -182,10 +194,10 @@
       <tr class="click ${c.username === me ? "mine" : ""}" data-creator="${esc(c.username)}">
         <td class="rank">${fmt(c.rank)}</td>
         <td><div class="game-cell" style="min-width:160px">${img(c.avatar, "avatar sm")}<span class="t">@${esc(c.username)}</span>${c.username === me ? '<span class="badge you">You</span>' : ""}</div></td>
-        <td class="r num"><b>${fmt(c.total_plays)}</b></td>
-        <td class="r">${gainCell(c.d1)}</td>
-        <td class="r">${gainCell(c.d7)}</td>
-        <td class="r num">${c.rate === null || c.rate === undefined ? "–" : fmt(c.rate)}</td>
+        <td class="r num"><b>${fmt(c.total_plays)}</b>${usdLine(c.total_plays)}</td>
+        <td class="r">${gainCell(c.d1, true)}</td>
+        <td class="r">${gainCell(c.d7, true)}</td>
+        <td class="r num">${c.rate === null || c.rate === undefined ? "–" : fmt(c.rate)}${c.rate ? usdLine(c.rate) : ""}</td>
         <td class="r num">${fmt(c.followers)}</td>
         <td class="r num">${fmt(c.games)}</td>
         <td class="muted" style="max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.top_game || "")}</td>
@@ -193,19 +205,19 @@
     return `<div class="table-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
   }
 
-  const growthVal = (x) => `<span class="gain">+${fmt(x.d1)}</span><span class="span">${x.rate ? fmt(x.rate) + " / hour" : ""}</span>`;
+  const growthVal = (x) => `<span class="gain">+${fmt(x.d1)}</span><span class="span">${usd(x.d1) ? "≈ " + usd(x.d1) + " · " : ""}${x.rate ? fmt(x.rate) + " / hour" : ""}</span>`;
 
   function compactList(items, kind, emptyMsg = "Needs a few hours of history.") {
     if (!items.length) return `<div class="empty">${emptyMsg}</div>`;
     return `<div class="list">${items.map((x, i) => kind === "creator" ? `
       <div class="item ${x.username === state.me ? "mine" : ""}" data-creator="${esc(x.username)}">
         <span class="pos">${i + 1}</span>${img(x.avatar, "avatar sm")}
-        <div class="main"><div class="t">@${esc(x.username)}</div><div class="u">${fmt(x.total_plays)} total plays</div></div>
+        <div class="main"><div class="t">@${esc(x.username)}</div><div class="u">${fmt(x.total_plays)} total plays${usdTail(x.total_plays)}</div></div>
         <div class="val">${x.valueHtml ?? growthVal(x)}</div>
       </div>` : `
       <div class="item ${x.is_mine ? "mine" : ""}" data-game="${x.game_id}">
         <span class="pos">${x.pos ?? i + 1}</span>${img(x.thumbnail, "thumb")}
-        <div class="main"><div class="t">${esc(x.title)}</div><div class="u">@${esc(x.username)}</div></div>
+        <div class="main"><div class="t">${esc(x.title)}</div><div class="u">@${esc(x.username)}${x.plays ? usdTail(x.plays) + " earned" : ""}</div></div>
         <div class="val">${x.valueHtml ?? growthVal(x)}</div>
       </div>`).join("")}</div>`;
   }
@@ -263,14 +275,14 @@
     const gk = (v) => (v === null || v === undefined ? "–" : signed(v));
     const gs = (w) => (!w || !w.seconds ? "needs a few more minutes of data" : w.complete ? "plays gained" : `plays gained in the first ${spanLabel(w.hours)} tracked`);
     $("#myKpis").innerHTML = [
-      kpi("Total plays", fmt(me.total_plays), `updated ${ago(me.data_ts)}`),
-      kpi("Last hour", gk(me.h1), gs(me.windows.h1)),
-      kpi("Last 24 hours", gk(me.d1), gs(me.windows.d1)),
-      kpi("Last 7 days", gk(me.d7), gs(me.windows.d7)),
+      kpi("Total plays", fmt(me.total_plays), `${usd(me.total_plays) ? "≈ " + usd(me.total_plays) + " · " : ""}updated ${ago(me.data_ts)}`),
+      kpi("Last hour", gk(me.h1), (me.h1 > 0 && usd(me.h1) ? "≈ " + usd(me.h1) + " · " : "") + gs(me.windows.h1)),
+      kpi("Last 24 hours", gk(me.d1), (me.d1 > 0 && usd(me.d1) ? "≈ " + usd(me.d1) + " · " : "") + gs(me.windows.d1)),
+      kpi("Last 7 days", gk(me.d7), (me.d7 > 0 && usd(me.d7) ? "≈ " + usd(me.d7) + " · " : "") + gs(me.windows.d7)),
       kpi("Followers", fmt(me.followers), `follower rank #${fmt(me.rank_followers)}`),
-      kpi("Best game", bestGame ? compact(bestGame.plays) : "–", bestGame ? esc(bestGame.title) : ""),
+      kpi("Best game", bestGame ? compact(bestGame.plays) : "–", bestGame ? esc(bestGame.title) + usdTail(bestGame.plays) : ""),
       me.outlook && me.outlook.verdict
-        ? kpi("Outlook, next 7 days", `<a class="link" href="#outlook">${OL[me.outlook.verdict][0]} ${pct(me.outlook.change)}</a>`, `≈ ${compact(me.outlook.next7)} plays expected`)
+        ? kpi("Outlook, next 7 days", `<a class="link" href="#outlook">${OL[me.outlook.verdict][0]} ${pct(me.outlook.change)}</a>`, `≈ ${compact(me.outlook.next7)} plays expected${usdTail(me.outlook.next7)}`)
         : kpi("Outlook, next 7 days", "–", "needs about a day of history"),
     ].join("");
 
@@ -309,7 +321,112 @@
     const w = j.windows.d1;
     $("#myGamesSub").textContent = `${j.total} public games · ${fmt(total)} plays` + (w.seconds ? ` · +${fmt(day)} ${w.complete ? "in the last 24 hours" : `in the first ${spanLabel(w.hours)} tracked`}` : "");
     $("#myGamesTable").innerHTML = windowNote(j.windows) + gamesTable(j.rows, { showCreator: false, startRank: 1, windows: j.windows, sort });
+    renderMyAnalytics().catch((e) => console.error(e));
   }
+
+  // ---------- my games: range + game focus, plays chart, plays by game, trends (from the Money data)
+  const mg = { range: "7d", game: "", M: null };
+  async function renderMyAnalytics() {
+    if (!mg.M) { try { mg.M = await api("/api/money"); } catch (e) { mg.M = null; } }
+    const M = mg.M, K = $("#mgKpis");
+    if (!M || !M.ready || !M.games) { K.innerHTML = `<div class="empty">These charts appear after the next update.</div>`; return; }
+    const now = M.now, HR = 3600, DY = 86400;
+    const games = M.games, byId = new Map(games.map((g) => [g.game_id, g]));
+    const sel = $("#mgGame");
+    if (sel.options.length <= 1) sel.insertAdjacentHTML("beforeend", games.map((g) => `<option value="${esc(g.game_id)}">${esc(g.title)}</option>`).join(""));
+    if (mg.game && !byId.has(mg.game)) mg.game = "";
+    sel.value = mg.game;
+    document.querySelectorAll("#mgRange button").forEach((b) => b.classList.toggle("on", b.dataset.r === mg.range));
+    const g = mg.game ? byId.get(mg.game) : null;
+    const gdays = M.days.slice(-(M.game_days || 0));
+    const hourlyAll = M.hourly || [];
+    const gh = (x) => (x.hourly || []).map((v, i) => [M.game_hours_start + i * HR, v]).filter((p) => p[1] !== null);
+    const gd = (x) => (x.daily || []).map((v, i) => ({ day: gdays[i].day, plays: v, full: gdays[i].full })).filter((d) => d.plays !== null);
+    const span = { "24h": DY, "7d": 7 * DY, "30d": 30 * DY, all: Infinity }[mg.range];
+    const hourlyMode = mg.range === "24h" || mg.range === "7d";
+    const sum = (a) => a.reduce((t, v) => t + (v || 0), 0);
+    const inRangeH = (pts) => pts.filter((p) => p[0] >= now - span - 1);
+    const inRangeD = (ds) => (span === Infinity ? ds : ds.filter((d) => d.day + DY > now - span));
+    const daysOf = (x) => (x ? gd(x) : M.days);
+    const hoursOf = (x) => (x ? gh(x) : hourlyAll);
+    const playsIn = (x) => (hourlyMode ? sum(inRangeH(hoursOf(x)).map((p) => p[1])) : sum(inRangeD(daysOf(x)).map((d) => d.plays)));
+
+    // KPIs
+    const kpi = (label, value, sub = "") => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+    const RW = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days", all: "all tracked days" }[mg.range];
+    const total = playsIn(g);
+    const hrsForPeak = inRangeH(hoursOf(g)).length >= 12 ? inRangeH(hoursOf(g)) : hoursOf(g).filter((p) => p[0] >= now - 28 * DY);
+    const hs = new Array(24).fill(0), hc = new Array(24).fill(0);
+    for (const [t, v] of hrsForPeak) { const h = new Date(t * 1000).getHours(); hs[h] += v; hc[h] += 1; }
+    const havg = hs.map((v, i) => (hc[i] ? v / hc[i] : null));
+    const peakH = havg.reduce((b, v, i) => (v !== null && (b === -1 || v > havg[b]) ? i : b), -1);
+    const fullDays = inRangeD(daysOf(g)).filter((d) => d.full);
+    const best = fullDays.reduce((b, d) => (!b || d.plays > b.plays ? d : b), null) || daysOf(g).filter((d) => d.full).reduce((b, d) => (!b || d.plays > b.plays ? d : b), null);
+    const gains = games.map((x) => ({ x, v: playsIn(x) })).sort((a, b) => b.v - a.v);
+    const allTotal = mg.game ? playsIn(null) : total;
+    const dstr = (ts) => new Date((ts + 43200) * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    K.innerHTML = [
+      kpi(`Plays · ${RW}`, fmt(total), usd(total) ? `≈ ${usd(total)} earned` : ""),
+      kpi("Peak hour of day", peakH < 0 ? "–" : `${String(peakH).padStart(2, "0")}:00`, peakH < 0 ? "" : `≈ ${fmt(havg[peakH])} plays an hour${usdTail(havg[peakH])}`),
+      kpi("Best day", best ? dstr(best.day) : "–", best ? `${fmt(best.plays)} plays${usdTail(best.plays)}` : ""),
+      g ? kpi("Share of your plays", allTotal ? ((total / allTotal) * 100).toFixed(1) + "%" : "–", `of ${fmt(allTotal)} in the ${RW}`)
+        : kpi("Top game", gains[0] && gains[0].v ? esc(gains[0].x.title) : "–", gains[0] && gains[0].v ? `+${fmt(gains[0].v)} plays${usdTail(gains[0].v)} · ${allTotal ? ((gains[0].v / allTotal) * 100).toFixed(0) : 0}% of all` : ""),
+    ].join("");
+
+    // plays over time
+    $("#mgTimeTitle").textContent = (hourlyMode ? "Plays per hour" : "Plays per day") + (g ? ` · ${g.title}` : "");
+    if (hourlyMode) {
+      const pts = inRangeH(hoursOf(g));
+      $("#mgTimeNote").textContent = g && mg.range === "7d" && pts.length < 100 ? "hourly data for single games covers the last 7 days" : RW;
+      tChart("chMgTime", "bar", [{ label: "Plays", data: pts.map((p) => ({ x: p[0] + 1800, y: p[1] })) }], { tipFmt: (c) => `${fmt(c.parsed.y)} plays${usdTail(c.parsed.y)}` });
+    } else {
+      const ds = inRangeD(daysOf(g));
+      $("#mgTimeNote").textContent = `${ds.length} days · today so far in lighter blue`;
+      tChart("chMgTime", "bar", [{ label: "Plays", data: ds.map((d) => ({ x: d.day + 43200, y: d.plays })), colors: ds.map((d) => (d.full ? COLOR.accent : COLOR.accent + "66")) }], { days: true, tipFmt: (c) => `${fmt(c.parsed.y)} plays${usdTail(c.parsed.y)}` });
+    }
+
+    // plays by game (top 10 in range)
+    const top = gains.filter((r) => r.v > 0).slice(0, 10);
+    $("#mgGamesNote").textContent = `top ${top.length} · ${RW} · tap a bar to focus`;
+    destroy("chMgGames");
+    const el = document.getElementById("chMgGames");
+    charts.chMgGames = new Chart(el, {
+      type: "bar",
+      data: { labels: top.map((r) => (r.x.title.length > 22 ? r.x.title.slice(0, 21) + "…" : r.x.title)), datasets: [{ data: top.map((r) => r.v), backgroundColor: top.map((r) => (r.x.game_id === mg.game ? COLOR.accent : COLOR.accent + "99")), borderRadius: 4, barPercentage: 0.8 }] },
+      options: { indexAxis: "y", maintainAspectRatio: false, animation: false,
+        onClick: (_, els) => { if (els.length) { const id = top[els[0].index].x.game_id; mg.game = mg.game === id ? "" : id; renderMyAnalytics(); } },
+        plugins: { legend: { display: false }, tooltip: { backgroundColor: "#111827", displayColors: false, callbacks: { title: (it) => top[it[0].dataIndex].x.title, label: (c) => `+${fmt(c.parsed.x)} plays${usdTail(c.parsed.x)} · ${allTotal ? ((c.parsed.x / (mg.game ? playsIn(null) : total)) * 100).toFixed(1) : 0}% of all` } } },
+        scales: { x: { beginAtZero: true, grid: { color: COLOR.grid }, border: { display: false }, ticks: { maxTicksLimit: 4, callback: (v) => compact(v) } }, y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 11 } } } } },
+    });
+
+    // trends (artifact rules): last 3 full days vs the 7 before, and vs the best day
+    const groups = { new: [], growing: [], losing: [], fallen: [] };
+    let steady = 0, small = 0;
+    for (const x of games) {
+      const ds = gd(x).filter((d) => d.full);
+      if (ds.length < 1) continue;
+      const l3 = ds.slice(-3), p7 = ds.slice(-10, -3);
+      const a3 = sum(l3.map((d) => d.plays)) / l3.length;
+      const a7 = p7.length ? sum(p7.map((d) => d.plays)) / p7.length : null;
+      const bestDay = Math.max(...ds.map((d) => d.plays));
+      const active = ds.filter((d) => d.plays > 0);
+      if (a3 < 20) { small++; continue; }
+      const item = { x, a3, a7, bestDay, ch: a7 ? a3 / a7 - 1 : null };
+      if (active.length <= 4 && active.length && active[0].day >= ds[ds.length - 1].day - 4 * DY) groups.new.push(item);
+      else if (bestDay > 0 && a3 <= bestDay * 0.25) groups.fallen.push(item);
+      else if (a7 && a3 >= a7 * 1.2) groups.growing.push(item);
+      else if (a7 && a3 <= a7 * 0.85) groups.losing.push(item);
+      else steady++;
+    }
+    const G = [["growing", "Growing", "up", "20% or more above the week before"], ["new", "New", "flat", "getting plays for 4 days or less"], ["losing", "Slowly losing", "down", "15% or more below the week before"], ["fallen", "Fallen off", "down", "75% or more below its best day"]];
+    $("#mgTrends").innerHTML = `<div class="trend-groups">${G.map(([k, label, cls, rule]) => {
+      const list = groups[k].sort((a, b) => b.a3 - a.a3);
+      return `<div class="trend-group"><div class="tg-head"><span class="ol ${cls}">${label}</span><span class="muted small">${list.length} · ${rule}</span></div>${list.length ? list.map((it) => `<button type="button" class="tg-item ${it.x.game_id === mg.game ? "on" : ""}" data-focus="${esc(it.x.game_id)}"><span class="t">${esc(it.x.title)}</span><span class="v">${fmt(it.a3)}/day${it.ch !== null && k !== "new" ? ` <b class="${it.ch >= 0 ? "up" : "down"}">${pct(it.ch)}</b>` : ""}${usd(it.a3) ? `<span class="usd">≈ ${usd(it.a3)}/day</span>` : ""}</span></button>`).join("") : `<div class="muted small tg-empty">None right now</div>`}</div>`;
+    }).join("")}</div><p class="muted small" style="margin-top:8px">${steady} steady${small ? ` · ${small} under 20 plays a day left out` : ""}.</p>`;
+    document.querySelectorAll("#mgTrends [data-focus]").forEach((b) => (b.onclick = () => { mg.game = mg.game === b.dataset.focus ? "" : b.dataset.focus; renderMyAnalytics(); window.scrollTo({ top: $("#mgKpis").getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" }); }));
+  }
+  document.querySelectorAll("#mgRange button").forEach((b) => (b.onclick = () => { mg.range = b.dataset.r; renderMyAnalytics(); }));
+  $("#mgGame").addEventListener("change", (e) => { mg.game = e.target.value; renderMyAnalytics(); });
 
   // ---------- money (estimate: Astrocade pays per 1,000 significant plays; see tracker/money.py)
   async function loadMoney() {
@@ -398,7 +515,7 @@
     tChart("chMoneyCum", "line", [{ label: "Earned all-time", data: cum }], { yFmt: (v) => money(v, 0), tipFmt: (c) => `Earned all-time: ${money(c.parsed.y)}`, days: true });
 
     // by game
-    const gdays = days.slice(-30);
+    const gdays = days.slice(-(M.game_days || 30));
     const gfull = gdays.map((d) => d.full);
     const rows = (M.games || []).map((g) => {
       const dl = g.daily || [];
@@ -585,7 +702,7 @@
           legend: { display: legend, position: "top", align: "end", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true } },
           tooltip: { ...tooltipOpts((c) => tipFmt ? tipFmt(c) : `${c.dataset.label}: ${fmt(c.parsed.y)}`), callbacks: {
             title: (it) => (days ? new Date(it[0].parsed.x * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : timeStr(it[0].parsed.x)),
-            label: (c) => (tipFmt ? tipFmt(c) : `${c.dataset.label}: ${fmt(c.parsed.y)}`) } },
+            label: (c) => (tipFmt ? tipFmt(c) : `${c.dataset.label}: ${fmt(c.parsed.y)}${/plays/i.test(c.dataset.label || "") ? usdTail(c.parsed.y) : ""}`) } },
         },
         scales: {
           x: { type: "linear", min: Math.min(...xs) - pad, max: Math.max(...xs) + pad, grid: { display: false }, border: { color: COLOR.grid },
@@ -660,7 +777,7 @@
     const ms = md !== null && md !== undefined ? `Expected to pass <b>${fmt(f.milestone.plays)}</b> plays in about <b>${md < 1 ? Math.max(1, Math.round(md * 24)) + " hours" : md.toFixed(1).replace(/\.0$/, "") + " days"}</b>.` : "";
     return `<div class="card">
       <div class="card-head"><h2>Outlook</h2><span>${outlookPill(f)} ${confMeter(f.confidence)}<span class="small muted">${confWord(f.confidence)} confidence</span></span></div>
-      <p class="small">Next 3 days: <b>${pct(f.change)}</b> plays per day vs the last 3 days (likely ${pct(f.change_lo)} to ${pct(f.change_hi)}). Next 7 days: <b>≈ ${fmt(f.next7)}</b> plays (likely ${compact(f.next7_lo)}–${compact(f.next7_hi)}). ${ms}</p>
+      <p class="small">Next 3 days: <b>${pct(f.change)}</b> plays per day vs the last 3 days (likely ${pct(f.change_lo)} to ${pct(f.change_hi)}). Next 7 days: <b>≈ ${fmt(f.next7)}</b> plays${usd(f.next7) ? " ≈ <b>" + usd(f.next7) + "</b>" : ""} (likely ${compact(f.next7_lo)}–${compact(f.next7_hi)}). ${ms}</p>
       <div class="chart-box" style="height:200px;margin-top:10px"><canvas id="chGameOutlook"></canvas></div>
       ${f.drivers.length ? `<div class="muted small" style="margin-top:10px">What drives it</div><div class="drivers">${f.drivers.map((d) => `<div class="drv"><span>${esc(d.text)}</span><b class="${d.effect > 0 ? "up" : "down"}">${pct(d.effect)}</b></div>`).join("")}</div>` : ""}
     </div>`;
@@ -686,7 +803,7 @@
         </div>
       </div>
       <div class="facts">
-        <div class="fact"><div class="muted small">Plays expected, next 7 days</div><div class="v">${S.next7 ? "≈ " + compact(S.next7) : "–"}</div><div class="muted small">likely ${compact(S.next7_lo)} – ${compact(S.next7_hi)}</div></div>
+        <div class="fact"><div class="muted small">Plays expected, next 7 days</div><div class="v">${S.next7 ? "≈ " + compact(S.next7) : "–"}</div>${S.next7 && usd(S.next7) ? `<div class="muted small">≈ ${usd(S.next7)} earned</div>` : ""}<div class="muted small">likely ${compact(S.next7_lo)} – ${compact(S.next7_hi)}</div></div>
         <div class="fact"><div class="muted small">At the current pace</div><div class="v">${S.last7_rate ? compact(S.last7_rate) : "–"}</div><div class="muted small">last 3 days, times 7</div></div>
         <div class="fact"><div class="muted small">Expected change</div><div class="v">${pct(S.change)}</div><div class="muted small">vs the current pace</div></div>
         <div class="fact"><div class="muted small">Typical game right now</div><div class="v">${pct(m.baseline)}</div><div class="muted small">plays per day, next 3 days</div></div>
@@ -717,14 +834,14 @@
         <td><div class="game-cell">${img(g.thumbnail, "thumb")}<div><div class="t">${esc(g.title)}</div><div class="u">${fmt(g.plays)} plays</div></div></div></td>
         <td class="r num">${fmt(g.outlook.rate_3d)}</td>
         <td>${outlookPill(g.outlook)}</td>
-        <td class="r num">${g.outlook.verdict === "quiet" ? "–" : "≈ " + compact(g.outlook.next7)}</td>
+        <td class="r num">${g.outlook.verdict === "quiet" ? "–" : "≈ " + compact(g.outlook.next7) + usdLine(g.outlook.next7)}</td>
         <td>${g.outlook.verdict === "quiet" ? "" : confMeter(g.outlook.confidence) + `<span class="small muted">${confWord(g.outlook.confidence)}</span>`}</td>
         <td class="why">${g.outlook.verdict === "quiet" ? "Too few plays to call" : esc(g.outlook.reason || "")}</td>
       </tr>`).join("")}</tbody></table></div>` : `<div class="empty">No forecasts for your games yet.</div>`;
 
     const st = o.site, sf = o.site_trend;
     $("#olSite").innerHTML = st ? `
-      <div><div class="muted small">All of Astrocade, next 7 days</div>${sf ? `<div class="big ${SITE[sf.verdict][1]}" style="color:var(--${sf.verdict === "growing" ? "good" : sf.verdict === "losing" ? "bad" : "accent-ink"})">${SITE[sf.verdict][2]} ${SITE[sf.verdict][0]}</div><div class="muted small">≈ ${compact(sf.next7)} plays, ${pct(sf.change)} vs the last 7 days</div>` : ""}</div>
+      <div><div class="muted small">All of Astrocade, next 7 days</div>${sf ? `<div class="big ${SITE[sf.verdict][1]}" style="color:var(--${sf.verdict === "growing" ? "good" : sf.verdict === "losing" ? "bad" : "accent-ink"})">${SITE[sf.verdict][2]} ${SITE[sf.verdict][0]}</div><div class="muted small">≈ ${compact(sf.next7)} plays${usdTail(sf.next7)}, ${pct(sf.change)} vs the last 7 days</div>` : ""}</div>
       <div class="ol-counts" style="margin:0">
         <span class="ol up">▲ ${fmt(st.counts.growing)} growing</span><span class="ol flat">▶ ${fmt(st.counts.steady)} steady</span><span class="ol down">▼ ${fmt(st.counts.losing)} losing</span><span class="ol q">${fmt(st.counts.quiet)} quiet</span>
       </div>
@@ -733,7 +850,7 @@
     $("#olRising").innerHTML = glist(o.rising, (x) => `${outlookPill(x)}<span class="span">${fmt(x.rate_3d)} / day now</span>`);
     $("#olFalling").innerHTML = glist(o.falling, (x) => `<b class="num" style="color:var(--bad)">−${compact(x.rate_3d * 7 - x.next7)}</b><span class="span">${pct(x.change)} expected</span>`);
     $("#olCreators").innerHTML = compactList(o.creators_rising.map((c) => ({ ...c,
-      valueHtml: `<span class="ol ${c.next7 > c.now7 * 1.15 ? "up" : "flat"}">${pct(c.next7 / c.now7 - 1)}</span><span class="span">≈ ${compact(c.next7)} plays, next 7 days</span>` })), "creator", "Nothing here right now.");
+      valueHtml: `<span class="ol ${c.next7 > c.now7 * 1.15 ? "up" : "flat"}">${pct(c.next7 / c.now7 - 1)}</span><span class="span">≈ ${compact(c.next7)} plays${usdTail(c.next7)}, next 7 days</span>` })), "creator", "Nothing here right now.");
   }
 
   async function loadTraffic() {
@@ -761,8 +878,9 @@
     const kpi = (label, value, sub = "") => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
     $("#trafficKpis").innerHTML = [
       kpi("Total plays", compact(T.plays), `${fmt(T.creators)} creators · ${fmt(T.games)} games`),
+      ...(usd(T.plays) ? [kpi("Paid to creators (est.)", usd(T.plays), "all-time, if every play paid your rate")] : []),
       kpi(T.gain_window_complete ? "Plays, last 24 hours" : `Plays, last ${spanLabel(T.gain_window_hours)}`, compact(T.gain), `${fmt(T.gain_creators)} creators measured`),
-      kpi("Plays per hour", T.per_hour ? compact(T.per_hour) : "–", "average over that span"),
+      kpi("Plays per hour", T.per_hour ? compact(T.per_hour) : "–", "average over that span" + (T.per_hour ? usdTail(T.per_hour) + " an hour" : "")),
       kpi("Global site rank", rk.rank ? "#" + fmt(rk.rank) : "–", rank7 ? `${rank7 > rk.rank ? "up" : "down"} from #${fmt(rank7)} a week ago` : "Tranco list"),
       kpi("Discord", d.members ? compact(d.members) : "–", d.online ? `${fmt(d.online)} online now` : ""),
       kpi("Google Play", play.installs || "–", play.rating ? `★ ${play.rating.toFixed(2)} · ${fmt(play.ratings)} ratings` : ""),
@@ -1475,8 +1593,9 @@
       </div>
       <div class="kpis">
         ${kpi("Plays", fmt(g.plays), `rank #${fmt(g.rank)} on Astrocade`)}
-        ${kpi("Last hour", g.h1 === null ? "–" : signed(g.h1), winSub(g.windows.h1))}
-        ${kpi("Last 24h", g.d1 === null ? "–" : signed(g.d1), winSub(g.windows.d1))}
+        ${usd(g.plays) ? kpi("Earned (est.)", usd(g.plays), g.d1 > 0 ? `≈ ${usd(g.d1)} in the last 24h` : "all-time") : ""}
+        ${kpi("Last hour", g.h1 === null ? "–" : signed(g.h1), (g.h1 > 0 ? usd(g.h1) + " " : "") + winSub(g.windows.h1))}
+        ${kpi("Last 24h", g.d1 === null ? "–" : signed(g.d1), (g.d1 > 0 ? usd(g.d1) + " " : "") + winSub(g.windows.d1))}
         ${kpi("Shares", fmt(g.shares))}
         ${kpi("Likes", fmt(g.likes), g.comments !== null ? `${fmt(g.comments)} comments` : "")}
         ${kpi("Remixes", fmt(g.remix_count))}
@@ -1526,9 +1645,10 @@
       </div>
       <div class="kpis">
         ${kpi("Total plays", fmt(c.total_plays), `rank #${fmt(c.rank)} of ${fmt(c.creators_total)}`)}
-        ${kpi("Last hour", c.h1 === null ? "–" : signed(c.h1), winSub(c.windows.h1))}
-        ${kpi("Last 24h", c.d1 === null ? "–" : signed(c.d1), winSub(c.windows.d1))}
-        ${kpi("Last 7 days", c.d7 === null ? "–" : signed(c.d7), winSub(c.windows.d7))}
+        ${usd(c.total_plays) ? kpi("Earned (est.)", usd(c.total_plays), c.d7 > 0 ? `≈ ${usd(c.d7)} in the last 7 days` : "all-time") : ""}
+        ${kpi("Last hour", c.h1 === null ? "–" : signed(c.h1), (c.h1 > 0 ? usd(c.h1) + " " : "") + winSub(c.windows.h1))}
+        ${kpi("Last 24h", c.d1 === null ? "–" : signed(c.d1), (c.d1 > 0 ? usd(c.d1) + " " : "") + winSub(c.windows.d1))}
+        ${kpi("Last 7 days", c.d7 === null ? "–" : signed(c.d7), (c.d7 > 0 ? usd(c.d7) + " " : "") + winSub(c.windows.d7))}
         ${c.social ? kpi("Likes", fmt(c.social.likes), `${fmt(c.social.comments)} comments`) : ""}
         ${c.social ? kpi("Remixed", fmt(c.social.remix_count_total), c.social.remixed_by_others ? `${fmt(c.social.remixed_by_others)} known remixes · ${compact(c.social.remixed_by_others_plays)} plays` : "times by others") : ""}
         ${c.social && c.social.own_remixes ? kpi("Own remixes", fmt(c.social.own_remixes), `${compact(c.social.own_remix_plays)} plays`) : ""}
@@ -1650,5 +1770,7 @@
   }
   setInterval(pollStatus, 5000);
   pollStatus();
-  route();
+  api("/api/money").then((M) => {
+    if (M && M.settings && M.settings.per_play) { RATE = M.settings.per_play; CUR = M.settings.cur || "$"; }
+  }).catch(() => {}).finally(route);
 })();

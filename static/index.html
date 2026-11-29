@@ -98,6 +98,20 @@
         </select>
       </div>
     </div>
+    <div class="card mg-card">
+      <div class="mg-tools">
+        <div class="seg" id="mgRange" role="group" aria-label="Time range">
+          <button type="button" data-r="24h">24 hours</button><button type="button" data-r="7d" class="on">7 days</button><button type="button" data-r="30d">30 days</button><button type="button" data-r="all">All time</button>
+        </div>
+        <select id="mgGame" aria-label="Game"><option value="">All games</option></select>
+      </div>
+      <div class="kpis" id="mgKpis"></div>
+    </div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2 id="mgTimeTitle">Plays per hour</h2><span class="muted small" id="mgTimeNote"></span></div><div class="chart-box"><canvas id="chMgTime"></canvas></div></div>
+      <div class="card"><div class="card-head"><h2>Plays by game</h2><span class="muted small" id="mgGamesNote"></span></div><div class="chart-box tall"><canvas id="chMgGames"></canvas></div></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Trends</h2><span class="muted small">last 3 days vs the 7 days before · tap a game to focus on it</span></div><div id="mgTrends"></div></div>
     <div class="card"><div id="myGamesTable"></div></div>
   </section>
 

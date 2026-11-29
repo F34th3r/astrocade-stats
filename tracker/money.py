@@ -163,19 +163,25 @@ def build(con, me, cfg):
         m0, m1 = now - 30 * DAY, now
     mtd = _gain(ts, vals, max(m0, first), now)
 
-    # your games: plays, earnings, plays per local day for the last 30 days
+    # your games: plays per local day (whole history, up to 120 days) and per hour (last 7 days)
     games = []
-    since = _midnight(now, tz, -30)
+    gdays = days[-120:]
+    since = gdays[0]["day"] - DAY if gdays else now - 121 * DAY
+    gh0 = (now // HOUR - 7 * 24) * HOUR
+    ghours = list(range(max(gh0, first // HOUR * HOUR + HOUR), now // HOUR * HOUR, HOUR))
     for gid, title, plays in con.execute(
             "SELECT game_id, title, plays FROM games WHERE is_mine=1 AND plays IS NOT NULL ORDER BY plays DESC LIMIT 300"):
         gts, gvals = _series(con, "game_snapshots", "game_id", gid, "plays", since)
-        daily = []
-        for d in days[-30:]:
+        daily, ghourly = [], []
+        for d in gdays:
             a = d["day"]
             b = min(_midnight(a + 2 * HOUR, tz, 1), now)
-            g = _gain(gts, gvals, max(a, gts[0]) if gts else a, b) if gts else None
+            g = _gain(gts, gvals, max(a, gts[0]), b) if gts and b > gts[0] else None
             daily.append(None if g is None else round(g))
-        games.append({"game_id": gid, "title": title, "plays": plays, "daily": daily})
+        for hh in ghours:
+            g = _gain(gts, gvals, hh, hh + HOUR) if gts else None
+            ghourly.append(None if g is None else round(g))
+        games.append({"game_id": gid, "title": title, "plays": plays, "daily": daily, "hourly": ghourly})
 
     return {
         "ready": True, "settings": st, "now": now, "first": first, "total_plays": round(total),
@@ -185,5 +191,6 @@ def build(con, me, cfg):
         "yesterday": None if y_full is None else round(y_full),
         "forecast": fc, "month": {"start": m0, "end": m1, "plays": None if mtd is None else round(mtd),
                                   "from_start": first <= m0},
-        "days": days, "hourly": hourly, "games": games, "tz": TZ_NAME, "built": int(time.time()),
+        "days": days, "hourly": hourly, "games": games, "game_days": len(gdays),
+        "game_hours_start": ghours[0] if ghours else None, "tz": TZ_NAME, "built": int(time.time()),
     }
