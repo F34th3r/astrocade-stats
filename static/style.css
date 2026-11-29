@@ -379,3 +379,17 @@ pre.code mark { background: #fde68a; color: #111827; border-radius: 2px; }
 .dcv-head select { font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--border-strong); border-radius: 8px; flex: 1; min-width: 160px; }
 .dcv-head input { font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--border-strong); border-radius: 8px; width: 140px; }
 pre.dcv-code { height: 460px; max-height: none; margin: 0; }
+
+/* Money tab */
+#moneyToday p { margin: 0 0 8px; }
+#moneyToday .big-line { font-size: 15px; }
+#moneyToday .up, #moneyKpis .up { color: var(--good); }
+#moneyToday .down, #moneyKpis .down { color: var(--bad); }
+.goal-list { display: grid; gap: 12px; }
+.goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+.goal-top b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.goal-bar { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.method-box summary { cursor: pointer; }
+.method-box p { margin: 8px 0 0; }
+@media (max-width: 640px) { .hide-sm { display: none; } }

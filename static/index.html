@@ -19,6 +19,7 @@
   <nav class="tabs" id="tabs">
     <a href="#overview" data-tab="overview">Overview</a>
     <a href="#mygames" data-tab="mygames">My games</a>
+    <a href="#money" data-tab="money">Money</a>
     <a href="#outlook" data-tab="outlook">Outlook</a>
     <a href="#insights" data-tab="insights">Insights</a>
     <a href="#watchlist" data-tab="watchlist">Watchlist</a>
@@ -98,6 +99,30 @@
       </div>
     </div>
     <div class="card"><div id="myGamesTable"></div></div>
+  </section>
+
+  <!-- MONEY -->
+  <section class="view" id="view-money" hidden>
+    <div class="page-head">
+      <div><h1>Money</h1><p class="muted" id="moneySub">Estimated earnings from your Astrocade plays</p></div>
+    </div>
+    <div class="note" id="moneyNote"></div>
+    <div class="kpis" id="moneyKpis"></div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Today</h2><span class="muted small" id="moneyTodayAt"></span></div><div id="moneyToday"></div></div>
+      <div class="card"><div class="card-head"><h2>Next goals</h2><span class="muted small">at the pace of the last 7 days</span></div><div id="moneyGoals"></div></div>
+    </div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Earned per day</h2><span class="muted small" id="moneyDailyNote"></span></div><div class="chart-box"><canvas id="chMoneyDaily"></canvas></div></div>
+      <div class="card"><div class="card-head"><h2>Total earned</h2><span class="muted small">all-time estimate at the end of each day</span></div><div class="chart-box"><canvas id="chMoneyCum"></canvas></div></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>By game</h2><span class="muted small" id="moneyGamesNote"></span></div><div id="moneyGames"></div></div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Best hours</h2><span class="muted small" id="moneyHoursNote"></span></div><div class="chart-box"><canvas id="chMoneyHours"></canvas></div></div>
+      <div class="card"><div class="card-head"><h2>Best days of the week</h2><span class="muted small" id="moneyWdNote"></span></div><div class="chart-box"><canvas id="chMoneyWd"></canvas></div></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Weekly rhythm</h2><span class="muted small">average earned per hour, by weekday and time of day (your time)</span></div><div id="moneyHeat"></div></div>
+    <details class="card method-box"><summary><b>How these numbers are worked out</b></summary><div id="moneyMethod" class="muted small"></div></details>
   </section>
 
   <!-- OUTLOOK -->

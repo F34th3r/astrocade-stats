@@ -2,5 +2,12 @@
   "username": "f3ather",
   "cycle_minutes": 30,
   "concurrency": 4,
-  "categories": "auto"
+  "categories": "auto",
+  "earnings": {
+    "plays": 709000,
+    "sig": 600000,
+    "rate": 0.4,
+    "cur": "$",
+    "at": "2026-11-17T17:15:00Z"
+  }
 }

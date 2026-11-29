@@ -216,14 +216,14 @@
 
   function route() {
     const tab = (location.hash || "#overview").slice(1).split("/")[0];
-    state.tab = ["overview", "mygames", "outlook", "insights", "watchlist", "code", "games", "creators", "categories", "traffic", "collector"].includes(tab) ? tab : "overview";
+    state.tab = ["overview", "mygames", "money", "outlook", "insights", "watchlist", "code", "games", "creators", "categories", "traffic", "collector"].includes(tab) ? tab : "overview";
     document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + state.tab));
     document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === state.tab));
     loadTab();
   }
 
   function loadTab() {
-    ({ overview: loadOverview, mygames: loadMyGames, outlook: loadOutlook, insights: loadInsights, watchlist: loadWatchlist, code: loadCode, games: loadGames, creators: loadCreators, categories: loadCategories, traffic: loadTraffic, collector: loadCollector })[state.tab]()
+    ({ overview: loadOverview, mygames: loadMyGames, money: loadMoney, outlook: loadOutlook, insights: loadInsights, watchlist: loadWatchlist, code: loadCode, games: loadGames, creators: loadCreators, categories: loadCategories, traffic: loadTraffic, collector: loadCollector })[state.tab]()
       .catch((e) => console.error(e));
   }
 
@@ -274,6 +274,13 @@
         : kpi("Outlook, next 7 days", "–", "needs about a day of history"),
     ].join("");
 
+    api("/api/money").then((M) => {
+      if (!M || !M.ready) return;
+      const v = M.earned, c = M.settings.cur || "$";
+      const n = new Intl.NumberFormat("en-US", { maximumFractionDigits: v < 100 ? 2 : 0, minimumFractionDigits: v < 100 ? 2 : 0 }).format(v);
+      const today = M.today !== null ? M.today * M.settings.per_play : null;
+      $("#myKpis").insertAdjacentHTML("beforeend", kpi("Earned (estimate)", `<a class="link" href="#money">${/^[A-Za-z]/.test(c) ? n + " " + c : c + n}</a>`, today === null ? "all-time" : `≈ ${c}${today.toFixed(2)} today so far`));
+    }).catch(() => {});
     $("#seriesNote").textContent = me.series.length ? `since ${dateStr(me.series[0][0])}` : "";
     if (chartOrEmpty($("#chartTotal").parentElement, me.series, 2, "The line appears after the second data point (about 10 minutes).")) lineChart("chartTotal", me.series, "Total plays");
     if (chartOrEmpty($("#chartHourly").parentElement, me.hourly, 1, "Hourly bars appear once data spans a full hour.")) barChart("chartHourly", me.hourly, "Plays");
@@ -302,6 +309,153 @@
     const w = j.windows.d1;
     $("#myGamesSub").textContent = `${j.total} public games · ${fmt(total)} plays` + (w.seconds ? ` · +${fmt(day)} ${w.complete ? "in the last 24 hours" : `in the first ${spanLabel(w.hours)} tracked`}` : "");
     $("#myGamesTable").innerHTML = windowNote(j.windows) + gamesTable(j.rows, { showCreator: false, startRank: 1, windows: j.windows, sort });
+  }
+
+  // ---------- money (estimate: Astrocade pays per 1,000 significant plays; see tracker/money.py)
+  async function loadMoney() {
+    const M = await api("/api/money");
+    const K = $("#moneyKpis");
+    if (!M || !M.ready) {
+      $("#moneyNote").textContent = M && M.error ? "The money figures couldn't be worked out in the last update. They come back with the next one." : "Money figures appear after the next update.";
+      K.innerHTML = ""; return;
+    }
+    const S = M.settings, per = S.per_play;
+    const cur = S.cur || "$";
+    const money = (v, dec) => {
+      if (v === null || v === undefined || !isFinite(v)) return "–";
+      const d = dec ?? (Math.abs(v) < 100 ? 2 : 0);
+      const n = new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+      return /^[A-Za-z]/.test(cur) ? `${n} ${cur}` : cur + n;
+    };
+    const $p = (plays) => (plays === null || plays === undefined ? null : plays * per);
+    const days = M.days || [];
+    const full = days.filter((d) => d.full);
+    const sum = (a) => a.reduce((s, x) => s + (x || 0), 0);
+    const last7 = full.slice(-7), last30 = full.slice(-30);
+    const avg7 = last7.length ? sum(last7.map((d) => d.plays)) / last7.length : null;
+    const dayMoney = avg7 === null ? null : avg7 * per;
+    const kpi = (label, value, sub = "") => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+    const pctTxt = (a, b) => (a === null || b === null || !b ? "" : `<b class="${a >= b ? "up" : "down"}">${a >= b ? "▲" : "▼"} ${Math.abs((a / b - 1) * 100).toFixed(1)}%</b>`);
+    const refDate = S.ref_at ? dateStr(S.ref_at) : "your reference reading";
+
+    $("#moneyNote").innerHTML = `Estimate. Astrocade pays <b>${money(S.rate)}</b> per 1,000 significant plays, and <b>${(S.ratio * 100).toFixed(1)}%</b> of your plays counted as significant on ${esc(refDate)} (${compact(S.ref_sig)} of ${compact(S.ref_plays)}). That makes about <b>${money(per * 1000)}</b> per 1,000 plays. Your Astrocade dashboard has the exact figure.`;
+
+    // month projection
+    const mo = M.month || {};
+    const now = M.now;
+    const leftDays = mo.end ? Math.max(0, (mo.end - now) / 86400) : 0;
+    const moProj = mo.plays !== null && avg7 !== null ? mo.plays + leftDays * avg7 : null;
+    let next7 = null;
+    try { const o = await api("/api/overview"); next7 = o && o.me && o.me.outlook && o.me.outlook.next7; } catch (e) { /* optional */ }
+
+    const yDiff = M.today !== null && M.yesterday_same_time !== null ? pctTxt(M.today, M.yesterday_same_time) + " vs yesterday by now" : "";
+    K.innerHTML = [
+      kpi("Earned all-time", money(M.earned), `≈ ${compact(M.sig_now)} significant plays`),
+      kpi("Today so far", money($p(M.today)), yDiff || `${fmt(M.today)} plays`),
+      kpi("Yesterday", money($p(M.yesterday)), `${fmt(M.yesterday)} plays`),
+      kpi("Last 7 days", money(sum(last7.map((d) => d.plays)) * per), dayMoney === null ? "" : `≈ ${money(dayMoney)} a day`),
+      kpi(last30.length >= 30 ? "Last 30 days" : `Last ${last30.length} days`, money(sum(last30.map((d) => d.plays)) * per), last30.length < 30 ? "all days tracked so far" : ""),
+      kpi("This month", money($p(mo.plays)), moProj === null ? "" : `≈ ${money(moProj * per)} by month end${mo.from_start ? "" : " (tracked part)"}`),
+      kpi("Next 7 days", next7 ? money(next7 * per) : "–", next7 ? `expected, from the Outlook model` : "needs the Outlook model"),
+      kpi("Per year at this pace", dayMoney === null ? "–" : money(dayMoney * 365), dayMoney === null ? "" : `≈ ${money(dayMoney * 30.4)} a month`),
+    ].join("");
+
+    // today
+    $("#moneyTodayAt").textContent = `as of ${hourStr(now)}`;
+    const f = M.forecast;
+    let t = `<p class="big-line">${fmt(M.today)} plays so far today ≈ <b>${money($p(M.today))}</b>`;
+    if (M.yesterday_same_time !== null) {
+      const d = M.today - M.yesterday_same_time;
+      t += ` – <span class="${d >= 0 ? "up" : "down"}">${fmt(Math.abs(d))} ${d >= 0 ? "more" : "fewer"}</span> than yesterday by this time`;
+    }
+    t += ".</p>";
+    if (f) {
+      t += `<p>About <b>${fmt(f.end)} plays ≈ ${money(f.end * per)}</b> by midnight (likely ${money(f.low * per)}–${money(f.high * per)})`;
+      if (M.yesterday) t += `, ${pctTxt(f.end, M.yesterday)} vs yesterday's ${money(M.yesterday * per)}`;
+      t += `. Tomorrow ≈ <b>${money(f.tomorrow * per)}</b> (${fmt(f.tomorrow)} plays).</p>`;
+      t += `<p class="muted small">Learned from ${f.days_learned} full days: by this time a day usually has ${f.share_by_now ? Math.round(f.share_by_now * 100) + "%" : "a small part"} of its plays. Recent trend ${f.trend >= 1 ? "+" : ""}${((f.trend - 1) * 100).toFixed(0)}%.</p>`;
+    } else t += `<p class="muted">The forecast appears after a few full days of history.</p>`;
+    $("#moneyToday").innerHTML = t;
+
+    // goals
+    const steps = [10, 25, 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 25000, 50000, 100000];
+    const goals = steps.filter((g) => g > M.earned).slice(0, 3);
+    $("#moneyGoals").innerHTML = dayMoney ? `<div class="goal-list">${goals.map((g) => {
+      const dleft = (g - M.earned) / dayMoney, when = new Date((now + dleft * 86400) * 1000);
+      const p = Math.max(2, Math.min(100, (M.earned / g) * 100));
+      return `<div class="goal"><div class="goal-top"><b>${money(g, 0)}</b><span class="muted small">${dleft < 1 ? "today" : dleft < 2 ? "tomorrow" : "in " + Math.round(dleft) + " days"} · ${when.toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span></div><div class="goal-bar"><i style="width:${p.toFixed(1)}%"></i></div></div>`;
+    }).join("")}</div><p class="muted small" style="margin-top:8px">${money(M.earned)} earned so far, about ${money(dayMoney)} a day.</p>` : `<div class="empty">Needs a full day of history.</div>`;
+
+    // per day + cumulative
+    const dayPts = days.map((d) => ({ x: d.day + 43200, y: +(d.plays * per).toFixed(2) }));
+    $("#moneyDailyNote").textContent = `${days.length} days tracked · today so far in lighter blue`;
+    tChart("chMoneyDaily", "bar", [{ label: "Earned", data: dayPts, colors: days.map((d) => (d.full ? COLOR.accent : COLOR.accent + "66")) }],
+      { days: true, yFmt: (v) => money(v, 0), tipFmt: (c) => `${money(c.parsed.y)} · ${fmt(days[c.dataIndex].plays)} plays${days[c.dataIndex].full ? "" : " (so far)"}` });
+    let run = M.earned;
+    const cum = [];
+    for (let i = days.length - 1; i >= 0; i--) { cum.push({ x: Math.min(days[i].day + 86400, now), y: +run.toFixed(2) }); run -= days[i].plays * per; }
+    cum.reverse();
+    tChart("chMoneyCum", "line", [{ label: "Earned all-time", data: cum }], { yFmt: (v) => money(v, 0), tipFmt: (c) => `Earned all-time: ${money(c.parsed.y)}`, days: true });
+
+    // by game
+    const gdays = days.slice(-30);
+    const gfull = gdays.map((d) => d.full);
+    const rows = (M.games || []).map((g) => {
+      const dl = g.daily || [];
+      const fullVals = dl.filter((_, i) => gfull[i]);
+      const l7 = fullVals.slice(-7);
+      const y = fullVals.length ? fullVals[fullVals.length - 1] : null;
+      return { ...g, all: g.plays * per, y: y === null ? null : y * per, w: l7.length ? sum(l7) * per : null, perDay: l7.length ? (sum(l7) / l7.length) * per : null, spark: fullVals.slice(-30) };
+    });
+    const tot7 = sum(rows.map((r) => r.w));
+    rows.sort((a, b) => (b.w || 0) - (a.w || 0) || b.all - a.all);
+    const spark = (vals) => {
+      const v = vals.map((x) => x || 0); if (v.length < 2) return "";
+      const max = Math.max(...v, 1), w = 90, h = 22;
+      const pts = v.map((x, i) => `${(i / (v.length - 1) * w).toFixed(1)},${(h - 2 - x / max * (h - 4)).toFixed(1)}`).join(" ");
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${COLOR.accent}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+    };
+    $("#moneyGamesNote").textContent = `${rows.length} games · sorted by the last 7 days`;
+    const shown = rows.filter((r) => r.all >= 0.01);
+    $("#moneyGames").innerHTML = shown.length ? tbl(`<th>Game</th><th class="r">Earned all-time</th><th class="r">Yesterday</th><th class="r">Last 7 days</th><th class="r">Per day</th><th class="r">Share</th><th class="hide-sm">Last ${Math.min(30, gfull.filter(Boolean).length)} days</th>`,
+      shown.map((r) => `<tr class="click" data-game="${esc(r.game_id)}"><td>${esc(r.title)}</td><td class="r num">${money(r.all)}</td><td class="r num">${money(r.y)}</td><td class="r num">${money(r.w)}</td><td class="r num">${money(r.perDay)}</td><td class="r num">${tot7 && r.w !== null ? ((r.w / tot7) * 100).toFixed(1) + "%" : "–"}</td><td class="hide-sm">${spark(r.spark)}</td></tr>`).join("")) +
+      `<p class="muted small" style="margin-top:8px">Per game the same rate is applied to every play, so the games add up to roughly, not exactly, the all-time total.</p>` : `<div class="empty">No games yet.</div>`;
+
+    // hours, weekdays, weekly rhythm (local time of the viewer)
+    const recent = (M.hourly || []).filter((h) => h[0] >= now - 28 * 86400);
+    const hs = new Array(24).fill(0), hc = new Array(24).fill(0);
+    const ws = Array.from({ length: 7 }, () => new Array(6).fill(0)), wc = Array.from({ length: 7 }, () => new Array(6).fill(0));
+    for (const [ts, p] of recent) {
+      const d = new Date(ts * 1000), hr = d.getHours(), wd = (d.getDay() + 6) % 7;
+      hs[hr] += p; hc[hr] += 1; ws[wd][Math.floor(hr / 4)] += p; wc[wd][Math.floor(hr / 4)] += 1;
+    }
+    const hAvg = hs.map((s, i) => (hc[i] ? (s / hc[i]) * per : 0));
+    const best = hAvg.indexOf(Math.max(...hAvg));
+    $("#moneyHoursNote").textContent = recent.length ? `average earned per hour, last ${Math.round(recent.length / 24)} days · best ${best}:00–${(best + 1) % 24}:00` : "";
+    simpleBars("chMoneyHours", hAvg.map((_, i) => i + ":00"), hAvg.map((v) => +v.toFixed(3)), { yFmt: (v) => money(v), tip: (v, i) => `${money(v)} an hour on average · ${fmt(hc[i] ? hs[i] / hc[i] : 0)} plays`, highlight: (i) => i === best });
+    const WDN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const wdS = new Array(7).fill(0), wdC = new Array(7).fill(0);
+    for (const d of full) { const wd = (new Date((d.day + 43200) * 1000).getDay() + 6) % 7; wdS[wd] += d.plays; wdC[wd] += 1; }
+    const wdAvg = wdS.map((s, i) => (wdC[i] ? (s / wdC[i]) * per : 0));
+    const bestWd = wdAvg.indexOf(Math.max(...wdAvg));
+    $("#moneyWdNote").textContent = full.length ? `average per full day · ${full.length} days tracked` : "";
+    simpleBars("chMoneyWd", WDN, wdAvg.map((v) => +v.toFixed(2)), { yFmt: (v) => money(v, 0), tip: (v, i) => `${money(v)} on an average ${WDN[i]} · ${wdC[i]} day${wdC[i] === 1 ? "" : "s"}`, highlight: (i) => i === bestWd && wdC[i] > 0 });
+    const cells = ws.map((r, w) => r.map((s, b) => (wc[w][b] ? (s / wc[w][b]) * per : null)));
+    const hi = Math.max(...cells.flat().filter((v) => v !== null), 0.0001);
+    const blocks = ["0–4", "4–8", "8–12", "12–16", "16–20", "20–24"];
+    $("#moneyHeat").innerHTML = recent.length ? `<div class="table-wrap"><table class="heat"><thead><tr><th></th>${blocks.map((b) => `<th>${b}</th>`).join("")}</tr></thead><tbody>${cells.map((row, w) => `<tr><th>${WDN[w]}</th>${row.map((v) => {
+      const a = v === null ? 0 : Math.max(0.08, v / hi);
+      return `<td style="background:rgba(42,120,214,${a.toFixed(2)});color:${a > 0.55 ? "#fff" : "inherit"}">${v === null ? "" : money(v)}</td>`;
+    }).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">Fills in as the tracker runs.</div>`;
+
+    $("#moneyMethod").innerHTML = `
+      <p><b>Rate.</b> Astrocade pays per 1,000 <i>significant</i> plays. The tracker only sees total plays, so it uses one reading from your Astrocade dashboard (${esc(refDate)}: ${fmt(S.ref_plays)} plays, ${fmt(S.ref_sig)} significant, ${money(S.rate)} per 1,000 significant). Plays since then count as significant at that same ${(S.ratio * 100).toFixed(1)}%.</p>
+      <p><b>All-time.</b> The significant plays from that reading, plus ${(S.ratio * 100).toFixed(1)}% of every play since.</p>
+      <p><b>Days.</b> Calendar days in Berlin time, read from the play counts the tracker saves about every 30 minutes. Today is counted up to the last update.</p>
+      <p><b>Today's forecast.</b> How much of a normal day's plays usually arrive by this time (learned from the last 14 full days), blended with the average of the last 7 days. Tomorrow is the 7-day average, nudged by the trend of the last 3 days.</p>
+      <p><b>Next 7 days.</b> The plays the Outlook model expects for your games, at the same rate.</p>
+      <p><b>Best hours and weekdays.</b> Averages over the last 4 weeks, shown in your device's time zone.</p>
+      <p>To update the rate or the reading, give Claude the latest numbers from your Astrocade dashboard.</p>`;
   }
 
   // ---------- games ranking

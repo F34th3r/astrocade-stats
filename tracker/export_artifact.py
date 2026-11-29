@@ -15,6 +15,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tracker import lockpage  # noqa: E402
+from tracker import money  # noqa: E402
 from tracker import alerts, categories, db, forecast, insights, stats, traffic  # noqa: E402
 from tracker.collector import load_config  # noqa: E402
 
@@ -55,6 +56,11 @@ def build_data(con, cfg):
     snap["outlook"] = stats.outlook(con, me)
     snap["watchlist"] = stats.watch_overview(con, me)
     snap["alerts"] = {"alerts": alerts.recent(con, 60), "settings": None, "kinds": alerts.KINDS, "watchlist": alerts.watchlist(con), "unseen": 0}
+    try:  # the Money tab must never stop the rest of the site from building
+        snap["money"] = money.build(con, me, cfg)
+    except Exception as e:  # noqa: BLE001
+        print(f"money: skipped ({type(e).__name__}: {e})", flush=True)
+        snap["money"] = {"ready": False, "error": True, "settings": money.settings(cfg)}
     snap["insights"] = {
         "launches": insights.launches(con, me), "categories": insights.category_boost(con, me),
         "trends": insights.trends(con), "gaps": insights.gaps(con), "timing": insights.timing(con),
@@ -127,6 +133,7 @@ SHIM = r"""
     if (path === "/api/categories") return json(S.categories);
     if (path === "/api/traffic") return json(S.traffic);
     if (path === "/api/outlook") return json(S.outlook);
+    if (path === "/api/money") return json(S.money || { ready: false });
     if (path === "/api/watchlist") return json(S.watchlist);
     if (path === "/api/alerts") return json(S.alerts);
     if (path === "/api/me") return json({ username: S.username, overlay: false });
