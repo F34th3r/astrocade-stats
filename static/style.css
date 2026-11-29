@@ -412,3 +412,6 @@ pre.dcv-code { height: 460px; max-height: none; margin: 0; }
 .tg-item .v { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tg-item .v .up { color: var(--good); } .tg-item .v .down { color: var(--bad); }
 .tg-empty { padding: 4px 6px; }
+.card.plain p { margin: 0 0 10px; line-height: 1.55; }
+.plain-h { font-size: 14px; margin: 14px 0 6px; }
+.plain-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.5; }

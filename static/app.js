@@ -1286,23 +1286,67 @@
   }
 
   // ---- category boost
+  // how sure: reliable = read on 7+ days and 20+ games moved in or out; early = a number, but little behind it
+  const boostTrust = (c) => (c.boost === null || c.boost === undefined ? "collecting" : c.enough && c.days_read >= 7 && c.informative >= 20 ? "reliable" : "early");
+  const timesTxt = (v) => {
+    if (v === null || v === undefined) return "–";
+    const x = 1 + v;
+    if (x >= 10) return "more than 10×";
+    if (x >= 1.15) return `about ${x < 3 ? x.toFixed(1) : Math.round(x)}× the plays`;
+    if (x > 0.87) return "no clear change";
+    return `about ${Math.round((1 - x) * 100)}% fewer plays`;
+  };
+  const trustPill = (t) => ({ reliable: `<span class="ol up">Reliable</span>`, early: `<span class="ol flat">Early guess</span>`, collecting: `<span class="ol q">Collecting</span>` })[t];
   function insCategories(d) {
-    const rows = Object.entries(d.categories).map(([k, c]) => `<tr>
+    const cats = Object.entries(d.categories).map(([k, c]) => ({ k, ...c, trust: boostTrust(c) }));
+    const reliable = cats.filter((c) => c.trust === "reliable").sort((a, b) => b.boost - a.boost);
+    const early = cats.filter((c) => c.trust === "early").sort((a, b) => b.boost - a.boost);
+    const names = (l) => l.map((c) => esc(c.label)).join(", ");
+    const strong = early.filter((c) => c.boost >= 1.5).slice(0, 4), mid = early.filter((c) => c.boost >= 0.5 && !strong.includes(c)), weak = early.filter((c) => c.boost < 0.5);
+    const minDays = early.length ? Math.min(...early.map((c) => c.days_read)) : 0;
+    const top3More = cats.filter((c) => c.top3_boost !== null && c.top3_boost !== undefined && c.boost !== null && c.top3_boost > c.boost).length;
+    const withTop3 = cats.filter((c) => c.top3_boost !== null && c.top3_boost !== undefined && c.boost !== null).length;
+    // your games: the latest day per game and category
+    const seen = new Set(), myLatest = [];
+    for (const m of d.mine) { const key = m.game_id + "|" + m.category; if (!seen.has(key) && m.share_listed >= 0.05) { seen.add(key); myLatest.push(m); } }
+    const dayName = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { weekday: "long" });
+    const myLines = myLatest.slice(0, 6).map((m) => {
+      const ch = m.plays_day_before ? m.plays / m.plays_day_before - 1 : null;
+      const how = m.share_listed >= 0.8 ? "almost all day" : m.share_listed >= 0.4 ? `${Math.round(m.share_listed * 100)}% of the day` : `only ${Math.round(m.share_listed * 100)}% of the day`;
+      const newIn = m.listed_day_before < 0.1 && m.share_listed >= 0.3;
+      const note = m.share_listed >= 0.8 && m.listed_day_before >= 0.8 ? "it's there every day, so the boost is already part of its normal plays (expect a dip if it drops out)"
+        : newIn && ch !== null ? `it was new in the list, and plays went ${ch >= 0 ? "up" : "down"} ${Math.abs(Math.round(ch * 100))}% that day`
+        : m.share_listed < 0.2 ? "too short to tell"
+        : ch !== null ? `plays ${ch >= 0 ? "up" : "down"} ${Math.abs(Math.round(ch * 100))}% vs the day before` : "";
+      return `<li><b>${esc(m.title)}</b> was in <b>${esc(m.label)}</b> ${how} on ${dayName(m.day)}${note ? ` – ${note}` : ""}.</li>`;
+    }).join("");
+    const summary = `<div class="card plain">
+      <div class="card-head"><h2>In plain English</h2><span class="muted small">updates with every build</span></div>
+      <p>The tracker reads every category list about every 30 minutes and compares each game <b>with itself</b>: on days it was listed longer, did it get more plays than the day before? Averaged over thousands of games, that is the boost. <b>+100% means about twice the plays</b> for a full day in the list.</p>
+      ${reliable.length ? `<p><b>Reliable now:</b> ${reliable.map((c) => `getting into <b>${esc(c.label)}</b> means ${timesTxt(c.boost)} while you're there`).join("; ")}.</p>` : `<p><b>Nothing is reliable yet.</b> A category needs a week of data and enough games moving in and out of it.</p>`}
+      ${early.length ? `<p><b>Early guesses</b> (some have only ${minDays} day${minDays === 1 ? "" : "s"} of data, so the numbers will still change a lot): ${strong.length ? `the biggest boosts are in ${names(strong)}` : ""}${mid.length ? `${strong.length ? "; " : ""}medium in ${names(mid)}` : ""}${weak.length ? `; little or no boost in ${names(weak)}` : ""}.</p>` : ""}
+      ${withTop3 && top3More >= withTop3 / 2 ? `<p><b>The top 3 spots are worth much more</b> than just being somewhere in a list, in ${top3More} of ${withTop3} categories.</p>` : ""}
+      <p class="muted small">All numbers are a best case: games often get into a list because they're already taking off, so part of the jump would have happened anyway.</p>
+      ${myLines ? `<h3 class="plain-h">Your games lately</h3><ul class="plain-list">${myLines}</ul>` : ""}
+    </div>`;
+    const rows = cats.map((c) => `<tr>
       <td><b>${esc(c.label)}</b></td>
-      <td>${c.boost === null ? `<span class="muted small">collecting (${c.days_read} days read)</span>` : `${effectPill(c.boost, 0.05)} <span class="muted small">likely ${pct(c.boost_low)} to ${pct(c.boost_high)}</span>${c.enough ? "" : ` <span class="pill">early</span>`}`}</td>
-      <td>${c.top3_boost === null || c.top3_boost === undefined ? "–" : effectPill(c.top3_boost, 0.05)}</td>
-      <td class="r num">${fmt(c.games)}</td><td class="r num">${fmt(c.pairs)}</td></tr>`).join("");
+      <td>${trustPill(c.trust)}</td>
+      <td>${c.boost === null || c.boost === undefined ? `<span class="muted small">collecting (${c.days_read} days read)</span>` : `${c.trust === "early" && c.boost >= 9 ? `<span class="ol flat">very big</span>` : effectPill(c.boost, 0.05)} <span class="muted small">${timesTxt(c.boost)}${c.trust === "reliable" ? ` · likely ${pct(c.boost_low)} to ${pct(c.boost_high)}` : ""}</span>`}</td>
+      <td>${c.top3_boost === null || c.top3_boost === undefined ? "–" : `${c.trust === "early" && c.top3_boost >= 9 ? `<span class="ol flat">very big</span>` : effectPill(c.top3_boost, 0.05)} <span class="muted small">${timesTxt(c.top3_boost)}</span>`}</td>
+      <td class="r num">${fmt(c.games)}</td><td class="r num">${fmt(c.informative)}</td><td class="r num">${fmt(c.days_read)}</td></tr>`).join("");
     const my = d.mine.map((m) => {
       const ch = m.plays_day_before ? m.plays / m.plays_day_before - 1 : null;
       return `<tr><td class="muted">${new Date(m.day * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</td><td>${gameMini(m)}</td><td>${esc(m.label)}</td>
         <td class="r">${Math.round(m.share_listed * 100)}% of the day${m.top3 ? ` <span class="muted small">(${Math.round(m.top3 * 100)}% in top 3)</span>` : ""}</td>
-        <td class="r num">${fmt(m.plays)}</td><td>${effectPill(ch)} <span class="muted small">day before listed ${Math.round(m.listed_day_before * 100)}%</span></td></tr>`;
+        <td class="r num">${fmt(m.plays)}${usdLine(m.plays)}</td><td>${effectPill(ch)} <span class="muted small">day before listed ${Math.round(m.listed_day_before * 100)}%</span></td></tr>`;
     }).join("");
-    $("#insBody").innerHTML = `
-      ${box("What a category spot is worth", "extra plays for a full day listed, compared with the same game on other days", tbl(`<th>Category</th><th>Full day listed</th><th>Full day in the top 3</th><th class="r">Games seen</th><th class="r">Game-days compared</th>`, rows) +
-        `<p class="muted small" style="margin-top:10px">How: every game is compared with itself. For each pair of days, the change in its plays is set against the change in how much of the day it was listed. The average over all games is the boost. Games often get listed because they are already rising, so read this as an upper bound. Discover More and Players' Choice rotate a lot (thousands of games appear), the genre categories were added recently and need a few more days.</p>`)}
+    $("#insBody").innerHTML = summary + `
+      ${box("What a category spot is worth", "extra plays for a full day listed, compared with the same game on other days", tbl(`<th>Category</th><th>How sure</th><th>Full day listed</th><th>Full day in the top 3</th><th class="r">Games seen</th><th class="r">Games that moved in or out</th><th class="r">Days read</th>`, rows) +
+        `<p class="muted small" style="margin-top:10px"><b>Reliable</b>: read on 7 or more days, with 20 or more games moving in or out of the list. <b>Early guess</b>: there's a number, but only a few games moved in or out, so one game that blew up can make it huge ("very big"). <b>Collecting</b>: not enough yet. Every game is compared with itself: the change in its plays from one day to the next, against the change in how much of the day it was listed.</p>`)}
       ${box("Your games in categories, day by day", "", my ? tbl(`<th>Day</th><th>Game</th><th>Category</th><th class="r">Listed</th><th class="r">Plays that day</th><th>vs day before</th>`, my) : `<div class="empty">None of your games was listed on a fully tracked day yet.</div>`)}`;
   }
+
 
   // ---- trends
   function insTrends(d) {
