@@ -466,6 +466,7 @@ BEAST07080
 BFish
 BGCG
 BHBX
+BIDEEP
 BIGJIG
 BIGT
 BLACKFOXSTUDIO
@@ -2406,6 +2407,7 @@ PixelArena
 PixelBlazeX
 PixelKafka
 PixelNomadStudio
+Pixel_Princess
 Pixie_The_T_REX
 PixlePrincess
 PizzaLord
