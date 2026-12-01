@@ -39,7 +39,7 @@ IOS_PEERS = ["Sekai: Create", "Castle - Make and Play", "Roam - Make Games"]
 HEALTH_TARGETS = {
     "Website": "https://www.astrocade.com/",
     "Game page": "https://www.astrocade.com/games/steal-an-egg/01M6TFFBQ2MPBHZWT2KH2ZN01M",
-    "Data API": "API:/users?username=f3ather",
+    "Data API": "API:/users?username=featherr",
     "Image CDN": "https://d2oir5eh8rty2e.cloudfront.net/assets/images/8d6196c09ad046599a588027482c6b87.webp?width=64",
     "Sitemap": "https://www.astrocade.com/robots.txt",
 }

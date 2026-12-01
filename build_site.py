@@ -38,7 +38,6 @@ def protect():
 def main(files):
     REBUILD = os.environ.get("REBUILD_ONLY") == "1"  # a new access code: only rebuild the website
     cfg = load_config()
-    me = cfg["username"]
     con = db.connect()
     external.ensure_schema(con)
     con.executescript(traffic.SCHEMA)
@@ -46,6 +45,12 @@ def main(files):
     more_data.ensure_schema(con)
     alerts.ensure_schema(con)
     con.commit()
+    try:  # follow an Astrocade username change (tracker/identity.py)
+        from tracker import identity
+        identity.resolve(con, cfg)
+    except Exception as e:  # noqa: BLE001
+        print(f"identity: skipped ({type(e).__name__}: {e})", flush=True)
+    me = cfg["username"]
     lock = threading.Lock()
 
     def imp():

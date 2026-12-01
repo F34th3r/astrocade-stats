@@ -1,5 +1,5 @@
 {
-  "username": "f3ather",
+  "username": "featherr",
   "cycle_minutes": 30,
   "concurrency": 4,
   "categories": "auto",
@@ -9,5 +9,9 @@
     "rate": 0.4,
     "cur": "$",
     "at": "2026-11-17T17:15:00Z"
-  }
+  },
+  "owner_id": "Google_106315237727394013106",
+  "previous_usernames": [
+    "f3ather"
+  ]
 }

@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_PATH = os.path.join(ROOT, "config.json")
 
 DEFAULTS = {
-    "username": "f3ather",
+    "username": "featherr",
     "port": 8765,
     "cycle_minutes": 10,
     "catalogue_refresh_hours": 4,

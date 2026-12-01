@@ -102,10 +102,19 @@ def creators_list(path):
     return sorted(n for n in names if n)
 
 
+def _config_username():
+    """The username in config.json (kept current by the build if it changes on Astrocade)."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json"), encoding="utf-8") as f:
+            return json.load(f).get("username")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=("quick", "full"), default="quick")
-    ap.add_argument("--me", default=os.environ.get("ASTRO_USER", "f3ather"))
+    ap.add_argument("--me", default=os.environ.get("ASTRO_USER") or _config_username() or "featherr")
     ap.add_argument("--out", default="out")
     ap.add_argument("--workers", type=int, default=5)
     ap.add_argument("--creators", default="creators.txt")
