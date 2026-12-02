@@ -56,6 +56,12 @@ def build_data(con, cfg):
     snap["outlook"] = stats.outlook(con, me)
     snap["watchlist"] = stats.watch_overview(con, me)
     snap["alerts"] = {"alerts": alerts.recent(con, 60), "settings": None, "kinds": alerts.KINDS, "watchlist": alerts.watchlist(con), "unseen": 0}
+    try:  # your whole account incl. private games and drafts (tracker/private.py); never blocks the build
+        from tracker import private
+        snap["account"] = private.load(con) if os.environ.get("DATA_KEY") else None
+    except Exception as e:  # noqa: BLE001
+        print(f"account: skipped ({type(e).__name__}: {e})", flush=True)
+        snap["account"] = None
     try:  # the Money tab must never stop the rest of the site from building
         snap["money"] = money.build(con, me, cfg)
     except Exception as e:  # noqa: BLE001
@@ -134,6 +140,7 @@ SHIM = r"""
     if (path === "/api/traffic") return json(S.traffic);
     if (path === "/api/outlook") return json(S.outlook);
     if (path === "/api/money") return json(S.money || { ready: false });
+    if (path === "/api/account") return json(S.account || null);
     if (path === "/api/watchlist") return json(S.watchlist);
     if (path === "/api/alerts") return json(S.alerts);
     if (path === "/api/me") return json({ username: S.username, overlay: false });

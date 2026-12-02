@@ -111,6 +111,12 @@
       <div class="card"><div class="card-head"><h2 id="mgTimeTitle">Plays per hour</h2><span class="muted small" id="mgTimeNote"></span></div><div class="chart-box"><canvas id="chMgTime"></canvas></div></div>
       <div class="card"><div class="card-head"><h2>Plays by game</h2><span class="muted small" id="mgGamesNote"></span></div><div class="chart-box tall"><canvas id="chMgGames"></canvas></div></div>
     </div>
+    <div class="card" id="acctCard"><div class="card-head"><h2>Everything on your account</h2><span class="muted small" id="acctAt"></span></div>
+      <p class="muted small" style="margin:0 0 10px">Public and private games, games never submitted, rejected ones and unpublished changes, read from your Astrocade account.</p>
+      <div class="kpis" id="acctKpis"></div>
+      <div class="acct-tools"><div class="chips" id="acctChips"></div><input id="acctSearch" type="search" placeholder="Search your games" aria-label="Search your games"></div>
+      <div id="acctTable"></div>
+    </div>
     <div class="card"><div class="card-head"><h2>Trends</h2><span class="muted small">last 3 days vs the 7 days before · tap a game to focus on it</span></div><div id="mgTrends"></div></div>
     <div class="card"><div id="myGamesTable"></div></div>
   </section>
