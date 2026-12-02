@@ -322,7 +322,6 @@
     $("#myGamesSub").textContent = `${j.total} public games · ${fmt(total)} plays` + (w.seconds ? ` · +${fmt(day)} ${w.complete ? "in the last 24 hours" : `in the first ${spanLabel(w.hours)} tracked`}` : "");
     $("#myGamesTable").innerHTML = windowNote(j.windows) + gamesTable(j.rows, { showCreator: false, startRank: 1, windows: j.windows, sort });
     renderMyAnalytics().catch((e) => console.error(e));
-    renderAccount().catch((e) => console.error(e));
   }
 
   // ---------- my games: range + game focus, plays chart, plays by game, trends (from the Money data)
@@ -427,46 +426,6 @@
     document.querySelectorAll("#mgTrends [data-focus]").forEach((b) => (b.onclick = () => { mg.game = mg.game === b.dataset.focus ? "" : b.dataset.focus; renderMyAnalytics(); window.scrollTo({ top: $("#mgKpis").getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" }); }));
   }
   document.querySelectorAll("#mgRange button").forEach((b) => (b.onclick = () => { mg.range = b.dataset.r; renderMyAnalytics(); }));
-  // ---------- your whole account: private games, drafts, review status (tracker/private.py)
-  const acct = { f: "all", q: "", A: undefined };
-  async function renderAccount() {
-    if (acct.A === undefined) { try { acct.A = await api("/api/account"); } catch (e) { acct.A = null; } }
-    const A = acct.A, card = $("#acctCard");
-    if (!A || !A.games) { card.hidden = true; return; }
-    card.hidden = false;
-    const G = A.games;
-    const REV = { approved: ["Approved", "up"], not_ready: ["Not submitted", "q"], pending_review: ["In review", "flat"], rejected: ["Rejected", "down"] };
-    $("#acctAt").textContent = `list from ${ago(A.at)}`;
-    const n = (f) => G.filter(f).length;
-    const kpi = (label, value, sub = "") => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
-    const privPlays = G.filter((g) => g.visibility !== "public").reduce((t, g) => t + (g.plays_now || 0), 0);
-    $("#acctKpis").innerHTML = [
-      kpi("Games on your account", fmt(G.length)),
-      kpi("Public", fmt(n((g) => g.visibility === "public"))),
-      kpi("Private", fmt(n((g) => g.visibility !== "public")), privPlays ? `${fmt(privPlays)} plays (tests)` : ""),
-      kpi("Unpublished changes", fmt(n((g) => g.unpublished_edits)), `${n((g) => g.unpublished_edits && g.visibility === "public")} on public games`),
-      kpi("Rejected", fmt(n((g) => g.review_status === "rejected")), n((g) => g.review_status === "pending_review") ? `${n((g) => g.review_status === "pending_review")} in review` : ""),
-    ].join("");
-    const F = [["all", "All", () => true], ["public", "Public", (g) => g.visibility === "public"], ["private", "Private", (g) => g.visibility !== "public"],
-      ["edits", "Unpublished changes", (g) => g.unpublished_edits], ["notsub", "Not submitted", (g) => g.review_status === "not_ready"],
-      ["review", "In review", (g) => g.review_status === "pending_review"], ["rejected", "Rejected", (g) => g.review_status === "rejected"]];
-    $("#acctChips").innerHTML = F.filter(([k, , f]) => k === "all" || n(f)).map(([k, l, f]) => `<button type="button" class="chip ${acct.f === k ? "on" : ""}" data-af="${k}">${l} <span class="muted">${n(f)}</span></button>`).join("");
-    document.querySelectorAll("#acctChips [data-af]").forEach((b) => (b.onclick = () => { acct.f = b.dataset.af; renderAccount(); }));
-    const fn = (F.find(([k]) => k === acct.f) || F[0])[2];
-    const q = acct.q.trim().toLowerCase();
-    const rows = G.filter(fn).filter((g) => !q || (g.title || "").toLowerCase().includes(q)).sort((a, b) => (b.plays_now || 0) - (a.plays_now || 0));
-    const pill = (txt, cls) => `<span class="ol ${cls}">${txt}</span>`;
-    $("#acctTable").innerHTML = rows.length ? tbl(`<th>Game</th><th>Visibility</th><th>Review</th><th>Changes</th><th class="r">Plays</th>`, rows.map((g) => {
-      const rv = REV[g.review_status] || [g.review_status || "–", "q"];
-      return `<tr class="${g.tracked && g.visibility === "public" ? "click" : ""}" ${g.tracked && g.visibility === "public" ? `data-game="${esc(g.game_id)}"` : ""}>
-        <td>${esc(g.title)}${g.visibility === "public" && !g.tracked ? ` <span class="muted small">(not in the tracker yet)</span>` : ""}</td>
-        <td>${g.visibility === "public" ? pill("Public", "up") : pill("Private", "q")}</td>
-        <td>${pill(rv[0], rv[1])}</td>
-        <td>${g.unpublished_edits ? pill(g.visibility === "public" ? "Unpublished update" : "Draft", "flat") : `<span class="muted small">–</span>`}</td>
-        <td class="r num">${fmt(g.plays_now)}${g.visibility === "public" ? usdLine(g.plays_now) : ""}</td></tr>`;
-    }).join("")) : `<div class="empty">No games match.</div>`;
-  }
-  $("#acctSearch").addEventListener("input", (e) => { acct.q = e.target.value; renderAccount(); });
   $("#mgGame").addEventListener("change", (e) => { mg.game = e.target.value; renderMyAnalytics(); });
 
   // ---------- money (estimate: Astrocade pays per 1,000 significant plays; see tracker/money.py)
