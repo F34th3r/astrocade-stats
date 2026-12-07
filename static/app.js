@@ -228,14 +228,14 @@
 
   function route() {
     const tab = (location.hash || "#overview").slice(1).split("/")[0];
-    state.tab = ["overview", "mygames", "money", "outlook", "insights", "watchlist", "code", "games", "creators", "categories", "traffic", "collector"].includes(tab) ? tab : "overview";
+    state.tab = ["overview", "mygames", "money", "outlook", "insights", "watchlist", "code", "games", "creators", "economy", "categories", "traffic", "collector"].includes(tab) ? tab : "overview";
     document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + state.tab));
     document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === state.tab));
     loadTab();
   }
 
   function loadTab() {
-    ({ overview: loadOverview, mygames: loadMyGames, money: loadMoney, outlook: loadOutlook, insights: loadInsights, watchlist: loadWatchlist, code: loadCode, games: loadGames, creators: loadCreators, categories: loadCategories, traffic: loadTraffic, collector: loadCollector })[state.tab]()
+    ({ overview: loadOverview, mygames: loadMyGames, money: loadMoney, outlook: loadOutlook, insights: loadInsights, watchlist: loadWatchlist, code: loadCode, games: loadGames, creators: loadCreators, economy: loadEconomy, categories: loadCategories, traffic: loadTraffic, collector: loadCollector })[state.tab]()
       .catch((e) => console.error(e));
   }
 
@@ -602,6 +602,102 @@
       <span class="btns"><button class="btn" data-p="prev" ${offset === 0 ? "disabled" : ""}>Previous</button><button class="btn" data-p="next" ${offset + PAGE >= total ? "disabled" : ""}>Next</button></span>`;
     el.querySelector('[data-p="prev"]').onclick = () => go(Math.max(0, offset - PAGE));
     el.querySelector('[data-p="next"]').onclick = () => go(offset + PAGE);
+  }
+
+  // ---------- creator economy (public data; tracker/creators_insight.py)
+  const ECO = { board: "biggest" };
+  async function loadEconomy() {
+    const E = ECO.E || (ECO.E = await api("/api/economy"));
+    if (!E || !E.ready) { $("#ecoKpis").innerHTML = `<div class="empty">The creator economy appears after the next full update.</div>`; return; }
+    const cur = E.cur || "$", per = E.rate || 0;
+    const em = (plays, dec) => {
+      if (!per || plays == null) return "–";
+      const v = plays * per, a = Math.abs(v), d = dec ?? (a < 10 ? 2 : 0);
+      const nn = a >= 1e6 ? (v / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M" : a >= 1e4 ? (v / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+      return /^[A-Za-z]/.test(cur) ? nn + " " + cur : cur + nn;
+    };
+    const kpi = (label, value, sub = "") => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+    $("#ecoSub").textContent = `${fmt(E.total)} creators on Astrocade · updated ${ago(E.built)}`;
+    const per1k = /^[A-Za-z]/.test(cur) ? (per * 1000).toFixed(2) + " " + cur : cur + (per * 1000).toFixed(2);
+    $("#ecoNote").innerHTML = `Earnings are an estimate: about <b>${per1k}</b> per 1,000 plays, applied to every creator. "Top Creator" means 1M+ total plays — Astrocade has no official badge, so this page defines the tiers. Plays and followers are real, straight from Astrocade.`;
+    const topTier = E.tiers.find((t) => t.key === "top");
+    $("#ecoKpis").innerHTML = [
+      kpi("Creators", fmt(E.total), `${fmt(E.with_games)} with a public game`),
+      kpi("Earning money", fmt(E.earning_any), `${((E.earning_any / E.total) * 100).toFixed(0)}% of all creators (est.)`),
+      kpi("Top Creators", fmt(E.top_count), `1M+ plays · top ${((E.top_count / E.total) * 100).toFixed(1)}%`),
+      kpi("Paid to creators", em(E.total_plays, 0), "all-time, est. at your rate"),
+    ].join("");
+
+    // your rank
+    if (E.me) {
+      const m = E.me;
+      $("#ecoMe").innerHTML = `<div class="card eco-me"><div class="eco-me-head"><div><div class="muted small">Your place in the economy</div><div class="eco-me-tier">${esc(m.tier)}</div></div><div class="eco-me-rank"><div class="eco-me-rankn">#${fmt(m.rank)}</div><div class="muted small">of ${fmt(E.total)} · top ${(100 - m.pct).toFixed(1)}%</div></div></div>
+        <div class="eco-me-grid">
+          <div><div class="muted small">Total plays</div><b>${fmt(m.plays)}</b></div>
+          <div><div class="muted small">Earned (est.)</div><b>${em(m.plays)}</b></div>
+          <div><div class="muted small">Followers</div><b>${fmt(m.foll)}</b><span class="muted small"> · #${fmt(m.foll_rank)}</span></div>
+          <div><div class="muted small">Games</div><b>${fmt(m.games)}</b></div>
+        </div>
+        ${m.to_next_plays ? `<p class="muted small" style="margin:10px 0 0">${fmt(m.to_next_plays)} plays (≈ ${em(m.to_next_plays)}) to the next tier.</p>` : `<p class="muted small" style="margin:10px 0 0">You're in the top tier. 🏆</p>`}</div>`;
+    } else $("#ecoMe").innerHTML = "";
+
+    // the ladder
+    const maxC = Math.max(...E.tiers.map((t) => t.count));
+    const myTier = E.me && E.me.tier;
+    $("#ecoLadderNote").textContent = "counts are cumulative — a Legend is also a Top Creator";
+    $("#ecoLadder").innerHTML = `<div class="ladder">${E.tiers.filter((t) => t.key !== "new").map((t) => `
+      <div class="rung ${t.label === myTier ? "mine" : ""}">
+        <div class="rung-l"><b>${esc(t.label)}</b><span class="muted small">${t.min_plays >= 1e6 ? (t.min_plays / 1e6) + "M" : compact(t.min_plays)}+ plays${t.label === myTier ? " · you" : ""}</span></div>
+        <div class="rung-bar"><i style="width:${Math.max(3, (t.count / maxC) * 100)}%"></i></div>
+        <div class="rung-n"><b>${fmt(t.count)}</b></div>
+      </div>`).join("")}</div>`;
+
+    // who earns money (funnel)
+    $("#ecoEarn").innerHTML = `<div class="funnel">${E.earn_dist.map((d) => `
+      <div class="fn-row"><span class="fn-l">${/^[A-Za-z]/.test(cur) ? fmt(d.usd) + " " + cur : cur + fmt(d.usd)}+</span>
+        <span class="fn-bar"><i style="width:${(d.count / E.earn_dist[0].count * 100).toFixed(1)}%"></i></span>
+        <span class="fn-n">${fmt(d.count)}</span></div>`).join("")}</div>
+      <p class="muted small" style="margin-top:8px">Creators who have earned at least that much, all-time (estimate).</p>`;
+
+    // plays distribution chart + list
+    simpleBars("chEcoPlays", E.play_dist.map((d) => d.min >= 1e6 ? (d.min / 1e6) + "M+" : compact(d.min) + "+"), E.play_dist.map((d) => d.count),
+      { yFmt: (v) => compact(v), tip: (v, i) => `${fmt(v)} creators with ${E.play_dist[i].min >= 1e6 ? (E.play_dist[i].min / 1e6) + "M" : compact(E.play_dist[i].min)}+ plays` });
+    $("#ecoPlaysList").innerHTML = "";
+
+    // cohorts
+    $("#ecoCohortNote").textContent = `${fmt(E.top_count)} top creators`;
+    $("#ecoCohortLead").innerHTML = `Of the <b>${fmt(E.top_count)}</b> creators who reached 1M plays, how long they've been making games — counting from the first game the tracker has seen. Most climbed fast: the median top creator started about <b>${E.median_top_age >= 365 ? (E.median_top_age / 365).toFixed(1) + " years" : Math.round(E.median_top_age / 30) + " months"}</b> ago.`;
+    const cows = E.cohorts;
+    simpleBars("chEcoCohorts", cows.map((c) => c.label), cows.map((c) => c.count),
+      { yFmt: (v) => fmt(v), tip: (v, i) => `${fmt(v)} top creators${cows[i].days ? ` reached 1M within ${cows[i].label} of their first game` : " took over a year"}`, highlight: (i) => i < 3 });
+    $("#ecoCohortFoot").textContent = "This is an upper bound: the tracker sees a creator only from their earliest recorded game, so some reached the top even faster than shown.";
+
+    // leaderboards
+    const BOARDS = [["biggest", "Biggest"], ["fastest", "Fastest climbers"], ["young_top", "Youngest top creators"], ["most_followed", "Most followed"], ["hottest", "Hottest this week"]];
+    const avail = BOARDS.filter(([k]) => (E.boards[k] || []).length);
+    if (!avail.some(([k]) => k === ECO.board)) ECO.board = avail[0][0];
+    $("#ecoBoardChips").innerHTML = avail.map(([k, l]) => `<button type="button" class="chip ${ECO.board === k ? "on" : ""}" data-eb="${k}">${l}</button>`).join("");
+    document.querySelectorAll("#ecoBoardChips [data-eb]").forEach((b) => (b.onclick = () => { ECO.board = b.dataset.eb; renderEcoBoard(E, em); }));
+    renderEcoBoard(E, em);
+  }
+  function renderEcoBoard(E, em) {
+    document.querySelectorAll("#ecoBoardChips [data-eb]").forEach((b) => b.classList.toggle("on", b.dataset.eb === ECO.board));
+    const rows = E.boards[ECO.board] || [], me = state.me || "";
+    const notes = { biggest: "ranked by total plays", fastest: "average plays a day since their first game (250k+ plays)", young_top: "top creators with the newest accounts — reached 1M plays fastest", most_followed: "ranked by followers", hottest: "biggest play gains in the last 7 days" };
+    $("#ecoBoardNote").textContent = notes[ECO.board] || "";
+    const extra = ECO.board === "fastest" ? `<th class="r">Plays / day</th>` : ECO.board === "hottest" ? `<th class="r">+7 days</th>` : ECO.board === "most_followed" ? "" : "";
+    const col = (r) => ECO.board === "fastest" ? `<td class="r num"><b>${fmt(r.ppd)}</b>${usd(r.ppd) ? `<span class="usd">≈ ${usd(r.ppd)}/day</span>` : ""}</td>`
+      : ECO.board === "hottest" ? `<td class="r num"><b>+${fmt(r.d7)}</b>${usd(r.d7) ? `<span class="usd">≈ ${usd(r.d7)}</span>` : ""}</td>` : "";
+    $("#ecoBoard").innerHTML = tbl(
+      `<th class="rank">#</th><th>Creator</th><th class="r">Plays</th><th class="r">Earned</th>${ECO.board === "most_followed" ? `<th class="r">Followers</th>` : ""}${extra}<th class="r hide-sm">Age</th>`,
+      rows.map((r, i) => `<tr class="click ${r.u === me ? "mine" : ""}" data-creator="${esc(r.u)}">
+        <td class="rank">${i + 1}</td>
+        <td><div class="game-cell" style="min-width:130px">${img(r.avatar, "avatar sm")}<span class="t">@${esc(r.u)}</span>${r.u === me ? '<span class="badge you">You</span>' : ""}</div></td>
+        <td class="r num">${fmt(r.plays)}</td>
+        <td class="r num">${em(r.plays)}</td>
+        ${ECO.board === "most_followed" ? `<td class="r num">${fmt(r.foll)}</td>` : ""}
+        ${col(r)}
+        <td class="r muted hide-sm">${r.age != null ? (r.age >= 365 ? (r.age / 365).toFixed(1) + "y" : r.age >= 30 ? Math.round(r.age / 30) + "mo" : r.age + "d") : "–"}</td></tr>`).join(""));
   }
 
   // ---------- categories

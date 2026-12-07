@@ -26,6 +26,7 @@
     <a href="#code" data-tab="code">Code</a>
     <a href="#games" data-tab="games">Games</a>
     <a href="#creators" data-tab="creators">Creators</a>
+    <a href="#economy" data-tab="economy">Economy</a>
     <a href="#categories" data-tab="categories">Categories</a>
     <a href="#traffic" data-tab="traffic">Traffic</a>
     <a href="#collector" data-tab="collector">Collector</a>
@@ -237,6 +238,28 @@
       </div>
     </div>
     <div class="card"><div id="creatorsTable"></div><div class="pager" id="creatorsPager"></div></div>
+  </section>
+
+  <!-- ECONOMY -->
+  <section class="view" id="view-economy" hidden>
+    <div class="page-head"><div><h1>Creator economy</h1><p class="muted" id="ecoSub">Every creator on Astrocade: who's big, who earns, and how fast they climbed</p></div></div>
+    <p class="note" id="ecoNote"></p>
+    <div class="kpis" id="ecoKpis"></div>
+    <div id="ecoMe"></div>
+    <div class="card"><div class="card-head"><h2>The creator ladder</h2><span class="muted small" id="ecoLadderNote"></span></div><div id="ecoLadder"></div></div>
+    <div class="grid two">
+      <div class="card"><div class="card-head"><h2>Who earns money</h2><span class="muted small">estimated, at your rate</span></div><div id="ecoEarn"></div></div>
+      <div class="card"><div class="card-head"><h2>Plays across all creators</h2><span class="muted small">how many reach each level</span></div><div class="chart-box"><canvas id="chEcoPlays"></canvas></div><div id="ecoPlaysList"></div></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>How fast creators reach the top</h2><span class="muted small" id="ecoCohortNote"></span></div>
+      <p class="muted small" id="ecoCohortLead" style="margin:0 0 10px"></p>
+      <div class="chart-box"><canvas id="chEcoCohorts"></canvas></div>
+      <p class="muted small" id="ecoCohortFoot" style="margin-top:10px"></p>
+    </div>
+    <div class="card"><div class="card-head"><h2>Leaderboards</h2><span class="muted small" id="ecoBoardNote"></span></div>
+      <div class="chips" id="ecoBoardChips"></div>
+      <div id="ecoBoard"></div>
+    </div>
   </section>
 
   <!-- CATEGORIES -->

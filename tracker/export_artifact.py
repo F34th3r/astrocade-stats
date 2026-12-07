@@ -82,6 +82,12 @@ def build_data(con, cfg):
         for r in stats.creators_ranking(con, sort=sort, limit=300)[1]:
             cpool.setdefault(r["username"], r)
     snap["creators"] = {"total": total_cr, "rows": list(cpool.values()), "windows": cwin2}
+    try:  # creator economy (public data); never blocks the build
+        from tracker import creators_insight
+        snap["economy"] = creators_insight.build(con, me, cfg)
+    except Exception as e:  # noqa: BLE001
+        print(f"economy: skipped ({type(e).__name__}: {e})", flush=True)
+        snap["economy"] = {"ready": False}
 
     # details: your games, the biggest games, you and the creators you watch
     details = {"games": {}, "creators": {}}
@@ -149,6 +155,7 @@ SHIM = r"""
       const total = q.get("mine") === "1" || term ? rows.length : S.games.total;
       return json({ total, rows: rows.slice(off, off + lim), windows: S.games.windows });
     }
+    if (path === "/api/economy") return json(S.economy || { ready: false });
     if (path === "/api/creators") {
       let rows = S.creators.rows.slice();
       const term = (q.get("q") || "").toLowerCase();
