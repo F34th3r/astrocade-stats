@@ -26,7 +26,8 @@ TIERS = [
     ("starter", "Starter", 1_000),
     ("new", "New", 0),
 ]
-TOP_THRESHOLD = 1_000_000
+TOP_THRESHOLD = 1_000_000  # the "Top Creator" tier
+MILESTONE = 100_000       # where earnings begin on Astrocade; used for the "reach the top" cohorts
 PLAY_BUCKETS = [1_000, 10_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000]
 EARN_BUCKETS = [1, 10, 50, 100, 200, 500, 1_000, 2_000, 5_000, 10_000]
 AGE_COHORTS = [("1 week", 7), ("1 month", 30), ("3 months", 90), ("6 months", 180), ("1 year", 365)]
@@ -116,9 +117,11 @@ def build(con, me, cfg):
         hist[b] = hist.get(b, 0) + 1
     histogram = [{"exp": b, "count": hist.get(b, 0)} for b in range(2, 9)]
 
-    # top-creator cohorts: how long (from first game seen) current top creators have been around
-    top = [c for c in C if c["plays"] >= TOP_THRESHOLD and c["age"] is not None]
-    ages = sorted(c["age"] for c in top)
+    # the 1M "Top Creator" count (for the KPI)
+    top = [c for c in C if c["plays"] >= TOP_THRESHOLD]
+    # "reach the top" cohorts: speed to the 100k earning milestone (from first game seen)
+    reached = [c for c in C if c["plays"] >= MILESTONE and c["age"] is not None]
+    ages = sorted(c["age"] for c in reached)
     cohorts = [{"label": lbl, "days": d, "count": sum(1 for a in ages if a <= d)} for lbl, d in AGE_COHORTS]
     cohorts.append({"label": "over 1 year", "days": None, "count": sum(1 for a in ages if a > 365)})
     median_age = ages[len(ages) // 2] if ages else None
@@ -140,7 +143,7 @@ def build(con, me, cfg):
     hot = [c for c in C if c["d7"] > 0]
     hottest = board(sorted(hot, key=lambda c: -c["d7"])[:BOARD], lambda c: {"d7": round(c["d7"])})
     # youngest top creators (reached 1M fastest)
-    young_top = board(sorted(top, key=lambda c: c["age"])[:BOARD])
+    young_top = board(sorted(reached, key=lambda c: c["age"])[:BOARD])
 
     # where the owner stands
     by_plays = sorted(C, key=lambda c: -c["plays"])
@@ -164,7 +167,8 @@ def build(con, me, cfg):
         "with_games": sum(1 for c in C if c["games"] > 0),
         "earning_any": sum(1 for c in C if c["plays"] * per >= 1),
         "tiers": tiers, "play_dist": play_dist, "earn_dist": earn_dist, "histogram": histogram,
-        "top_count": len(top), "median_top_age": round(median_age) if median_age else None,
+        "top_count": len(top), "milestone": MILESTONE, "milestone_count": len(reached),
+        "median_top_age": round(median_age) if median_age else None,
         "cohorts": cohorts,
         "boards": {"biggest": biggest, "fastest": fastest, "most_followed": most_followed,
                    "hottest": hottest, "young_top": young_top},

@@ -665,15 +665,16 @@
     $("#ecoPlaysList").innerHTML = "";
 
     // cohorts
-    $("#ecoCohortNote").textContent = `${fmt(E.top_count)} top creators`;
-    $("#ecoCohortLead").innerHTML = `Of the <b>${fmt(E.top_count)}</b> creators who reached 1M plays, how long they've been making games — counting from the first game the tracker has seen. Most climbed fast: the median top creator started about <b>${E.median_top_age >= 365 ? (E.median_top_age / 365).toFixed(1) + " years" : Math.round(E.median_top_age / 30) + " months"}</b> ago.`;
+    const mlbl = (E.milestone >= 1e6 ? (E.milestone/1e6)+"M" : compact(E.milestone));
+    $("#ecoCohortNote").textContent = `${fmt(E.milestone_count)} creators past ${mlbl}`;
+    $("#ecoCohortLead").innerHTML = `Of the <b>${fmt(E.milestone_count)}</b> creators who've passed <b>${mlbl} plays</b> — about where earnings begin on Astrocade — how long they've been making games, counting from the first game the tracker has seen. Most got there fast: the median started about <b>${E.median_top_age >= 365 ? (E.median_top_age / 365).toFixed(1) + " years" : Math.round(E.median_top_age / 30) + " months"}</b> ago.`;
     const cows = E.cohorts;
     simpleBars("chEcoCohorts", cows.map((c) => c.label), cows.map((c) => c.count),
-      { yFmt: (v) => fmt(v), tip: (v, i) => `${fmt(v)} top creators${cows[i].days ? ` reached 1M within ${cows[i].label} of their first game` : " took over a year"}`, highlight: (i) => i < 3 });
+      { yFmt: (v) => fmt(v), tip: (v, i) => `${fmt(v)} creators${cows[i].days ? ` reached ${mlbl} within ${cows[i].label} of their first game` : " took over a year"}`, highlight: (i) => i < 3 });
     $("#ecoCohortFoot").textContent = "This is an upper bound: the tracker sees a creator only from their earliest recorded game, so some reached the top even faster than shown.";
 
     // leaderboards
-    const BOARDS = [["biggest", "Biggest"], ["fastest", "Fastest climbers"], ["young_top", "Youngest top creators"], ["most_followed", "Most followed"], ["hottest", "Hottest this week"]];
+    const BOARDS = [["biggest", "Biggest"], ["fastest", "Fastest climbers"], ["young_top", "Fastest to 100K"], ["most_followed", "Most followed"], ["hottest", "Hottest this week"]];
     const avail = BOARDS.filter(([k]) => (E.boards[k] || []).length);
     if (!avail.some(([k]) => k === ECO.board)) ECO.board = avail[0][0];
     $("#ecoBoardChips").innerHTML = avail.map(([k, l]) => `<button type="button" class="chip ${ECO.board === k ? "on" : ""}" data-eb="${k}">${l}</button>`).join("");
@@ -683,7 +684,7 @@
   function renderEcoBoard(E, em) {
     document.querySelectorAll("#ecoBoardChips [data-eb]").forEach((b) => b.classList.toggle("on", b.dataset.eb === ECO.board));
     const rows = E.boards[ECO.board] || [], me = state.me || "";
-    const notes = { biggest: "ranked by total plays", fastest: "average plays a day since their first game (250k+ plays)", young_top: "top creators with the newest accounts — reached 1M plays fastest", most_followed: "ranked by followers", hottest: "biggest play gains in the last 7 days" };
+    const notes = { biggest: "ranked by total plays", fastest: "average plays a day since their first game (250k+ plays)", young_top: "newest accounts to pass 100K plays — got there fastest", most_followed: "ranked by followers", hottest: "biggest play gains in the last 7 days" };
     $("#ecoBoardNote").textContent = notes[ECO.board] || "";
     const extra = ECO.board === "fastest" ? `<th class="r">Plays / day</th>` : ECO.board === "hottest" ? `<th class="r">+7 days</th>` : ECO.board === "most_followed" ? "" : "";
     const col = (r) => ECO.board === "fastest" ? `<td class="r num"><b>${fmt(r.ppd)}</b>${usd(r.ppd) ? `<span class="usd">≈ ${usd(r.ppd)}/day</span>` : ""}</td>`
