@@ -2495,6 +2495,7 @@ PHxNotReal
 PIUNOD
 PIXELHERO.
 PIXO
+PKGP
 PLAY30
 PLAYGAME1773
 PMD100
@@ -3404,6 +3405,7 @@ UmAr__04
 UmarZ26
 UmarZ26_789
 Underrated
+UniqueGame1
 Uniqueplays
 UnitGave1026
 UnknownBot1
