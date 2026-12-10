@@ -1321,6 +1321,7 @@ Ghost2027
 GhostDazes
 GhostGamerzz
 GhostIsGoat
+GhostIsGoatTP
 GhostWarrior
 Ghosted
 Ghostgamers
@@ -1538,6 +1539,7 @@ ITZ_Gamer_1
 IT_Nick
 IVEN_k
 IWILLFINDYOU
+IXstudio
 I_Am_Cat
 I_LUV_U4950
 I_MakeGames
@@ -2439,6 +2441,7 @@ OatPly2499
 Obraincells17
 OctillionVerse
 Octo
+OdinPulse
 Odonata
 Officersteamyt
 OfficialBloxunker
@@ -3158,6 +3161,7 @@ Sturmjager
 Suaibx_yt
 Sued_QQ7685
 SuerBait8725
+Sugo_games
 Suguru
 Suhu
 SuitApe
