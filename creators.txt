@@ -426,6 +426,7 @@ AstroNova
 AstroPixelPulse
 AstroRehman
 AstroStudios
+AstroVerseX
 AstroVibeX
 AstroWiin
 AstroWinner
@@ -667,6 +668,7 @@ CH41R
 CHAOSGAMES
 CHILL_Q23
 CJ_MCGUIRE_2
+CONSOLE
 COSTINE03
 CR7FAN1009
 CRASHDUMMY_67
@@ -1285,6 +1287,7 @@ Gamer58445
 Gamer950
 GamerGirlAynain
 GamerMauYT
+GamerXDarinda21
 GamerZ.01
 Gameraura
 Gamercatty
@@ -3738,6 +3741,7 @@ ZubtuberezzYT
 Zulqarnainn
 Zumi
 ZuniFen7480
+Zuriel
 Zylo
 Zylux10
 Zynkris
@@ -6262,6 +6266,7 @@ mdf232959
 mdfarhan78
 mdgazali89
 mdjamila85
+mdjehidalamindia
 mdmasterda
 mdrehanraf
 mdsaddu969
@@ -7735,6 +7740,7 @@ theprinces
 thereal_zaid71
 therealmadem
 theressajo
+thereyaan_
 thesaif
 thesyreanp
 thilointhu
