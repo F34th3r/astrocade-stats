@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=720, user-scalable=no">
+<title>Star Tap (Astro Tokens example)</title>
+<style>
+  html, body { margin: 0; width: 720px; height: 1280px; overflow: hidden; background: #141a33; color: #eef1ff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { position: relative; width: 720px; height: 1280px; }
+  #score { position: absolute; top: 150px; width: 100%; text-align: center; font-size: 84px; font-weight: 800; }
+  #best { position: absolute; top: 250px; width: 100%; text-align: center; font-size: 28px; color: #9aa6d8; }
+  #star { position: absolute; left: 160px; top: 380px; width: 400px; height: 400px; border: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe27a, #f2a93b 60%, #b8681c); font-size: 0; }
+  #star.gold { background: radial-gradient(circle at 40% 35%, #fff7c7, #ffd34d 50%, #c98a00); box-shadow: 0 0 80px #ffd34d88; }
+  #star:active { transform: scale(.96); }
+  #boost { position: absolute; top: 820px; width: 100%; text-align: center; font-size: 28px; color: #ffd34d; min-height: 36px; }
+  #shop { position: absolute; left: 40px; right: 40px; bottom: 60px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  #shop button { height: 120px; border: 0; border-radius: 24px; background: #2b3566; color: #fff; font: 700 28px system-ui, sans-serif; }
+  #shop button small { display: block; font-size: 20px; font-weight: 500; color: #aab3e0; margin-top: 4px; }
+  #astroBtn { position: absolute; left: 24px; top: 24px; height: 72px; padding: 0 24px; border: 0; border-radius: 20px; background: #2b3566; color: #fff; font: 700 24px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="app">
+  <button id="astroBtn">Get tokens</button>
+  <div id="score">0</div>
+  <div id="best">Best 0</div>
+  <button id="star" aria-label="Tap the star">Tap</button>
+  <div id="boost"></div>
+  <div id="shop">
+    <button id="buyDouble">2× taps<small>5 minutes</small></button>
+    <button id="buyGold">Golden star<small>forever</small></button>
+  </div>
+</div>
+<!-- The Astro helper (it shows the locked Astro menu; it holds no secrets) -->
+<script src="https://f34th3r.github.io/astrocade-stats/astro-menu/v1/astro-game.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astro Tokens · Creator kit</title>
+<style>
+  :root { --bg: #17142b; --card: #221d3d; --card2: #2c2650; --line: #3b3466; --text: #f1eef9; --muted: #b3acd3; --gold: #f2c14e; --accent: #6c5ce7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 32px; margin: 0 0 6px; } h2 { font-size: 21px; margin: 34px 0 10px; }
+  .lead { color: var(--muted); font-size: 18px; margin: 0 0 18px; }
+  .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .big div { background: var(--card); border-radius: 16px; padding: 14px; } .big b { display: block; font-size: 26px; color: var(--gold); }
+  ol, ul { padding-left: 22px; } li { margin: 6px 0; }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; }
+  label { display: block; font-weight: 700; margin-bottom: 6px; }
+  input { width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font: inherit; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #120f22; border: 1px solid var(--line); border-radius: 14px; padding: 16px; font: 13px/1.5 ui-monospace, Menlo, monospace; max-height: 420px; overflow: auto; }
+  button { min-height: 46px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; }
+  .row { display: flex; gap: 10px; align-items: center; margin: 12px 0; flex-wrap: wrap; } .ok { color: #9fe3bd; }
+  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+  @media (max-width: 560px) { .big { grid-template-columns: 1fr; } .big div { display: flex; gap: 10px; align-items: baseline; } .big b { font-size: 22px; flex: none; } }
+  a { color: #b9b0ff; } code { background: var(--card2); padding: 1px 6px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Astro Tokens creator kit</h1>
+  <p class="lead">Connect your Astrocade game to the shared Astro Tokens currency. Players earn tokens in every Astro game and spend them in yours.</p>
+  <div class="big"><div><b>60%</b>of every token spent in your game</div><div><b>7 days</b>then it is paid to your Astro account</div><div><b>Free tests</b>while your game is in review</div></div>
+
+  <h2>How to join</h2>
+  <ol>
+    <li>Open <a href="https://www.astrocade.com/games/astro-plaza/01M9ZWZT02A90PM8SR7AB1A2V0">Astro Plaza</a> (or any Astro game) on Astrocade, signed in, until the Astro pill in the corner shows your name.</li>
+    <li>Tap the pill → <b>Creator</b> → paste your game's Astrocade link → <b>Connect</b>. Astrocade confirms you own it, and you get your <b>game id</b>.</li>
+    <li>Put your game id below, copy the prompt and give it to your AI. It adds the Astro helper and the shop buttons, and proposes products for your game.</li>
+    <li>On the Creator page, add the products (same ids as in the code). Test them in your draft: your own purchases are free while the game is in review.</li>
+    <li>Tell David (featherr) in the Astrocade Discord. He reviews your products and opens the shop.</li>
+  </ol>
+
+  <h2>The prompt for your AI</h2>
+  <div class="card">
+    <label for="gid">Your game id (from the Creator page)</label>
+    <input id="gid" placeholder="like space-cards-1a2b" maxlength="40" autocomplete="off" spellcheck="false">
+    <div class="row"><button id="copy" type="button">Copy the prompt</button><span id="copied" class="ok"></span></div>
+    <pre id="prompt">Loading…</pre>
+  </div>
+
+  <h2>Prices</h2>
+  <table>
+    <tr><th>Kind</th><th>Tokens</th><th>For</th></tr>
+    <tr><td>small</td><td>20–60</td><td>a short boost, a few consumables</td></tr>
+    <tr><td>medium</td><td>61–150</td><td>a bundle or a better boost</td></tr>
+    <tr><td>big</td><td>151–300</td><td>a large bundle</td></tr>
+    <tr><td>pass</td><td>300–1,500</td><td>something permanent, bought once</td></tr>
+  </table>
+
+  <h2>Rules</h2>
+  <ul>
+    <li>Your game never shows prices or balances itself, never asks for tokens another way and never imitates the Astro menu. Buying happens only in the menu.</li>
+    <li>Products fit your game and keep it fair for players who never buy. Random items show their odds, and the game uses exactly those odds.</li>
+    <li>Up to 20 products per game and 10 games per creator. A player can spend up to 1,000 tokens a day across all creator games.</li>
+    <li>Leaderboard scores use <code>Astro.leaderboardScore(real)</code> and are shown with <code>Astro.decodeScore(score)</code>.</li>
+    <li>Bought items arrive once and survive a reload.</li>
+    <li>Up to 20,000 tokens a day per creator are paid out automatically; more waits for David's check. Refunded or fraudulent purchases take the share back, also after payout.</li>
+    <li>Breaking the rules closes the shop and blocks the creator account.</li>
+  </ul>
+
+  <h2>Files</h2>
+  <ul>
+    <li><a href="example/">Star Tap</a>: the smallest working example (<code>index.html</code>, <code>game.js</code>).</li>
+    <li><a href="../v1/astro-game.js">astro-game.js</a>: the helper every game loads.</li>
+    <li><a href="../v1/astro-rooms.js">astro-rooms.js</a>: optional multiplayer rooms with host migration.</li>
+  </ul>
+</main>
+<script>
+(function () {
+  var raw = '', gid = document.getElementById('gid'), pre = document.getElementById('prompt');
+  function filled() { var v = gid.value.trim().toLowerCase(); return /^[a-z0-9-]{2,40}$/.test(v) ? raw.split('GAME_ID_HERE').join(v) : raw; }
+  function draw() { pre.textContent = filled(); }
+  fetch('PROMPT.md').then(function (r) { return r.text(); }).then(function (t) { raw = t; draw(); }).catch(function () { pre.textContent = 'Could not load the prompt. Open PROMPT.md instead.'; });
+  gid.addEventListener('input', draw);
+  document.getElementById('copy').addEventListener('click', function () {
+    var t = filled(), done = function () { document.getElementById('copied').textContent = 'Copied'; setTimeout(function () { document.getElementById('copied').textContent = ''; }, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { selectPre(); });
+    else selectPre();
+  });
+  function selectPre() { var r = document.createRange(); r.selectNodeContents(pre); var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+})();
+</script>
+</body>
+</html>
