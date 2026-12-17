@@ -11,6 +11,7 @@
  *   Astro.on('profile', p => ...)   // { accountId, username, avatar, inventory, creator }: draw the player's avatar
  *   Astro Plaza only: await Astro.buyItem('hat_crown') → { status, item }; await Astro.saveAvatar(avatar) → { ok, avatar, reason }
  *   lib.addPlayerScoreToLeaderboard(Astro.leaderboardScore(real)); show Astro.decodeScore(entry.score)
+ *   Astro.on('menu-failed', e => ...)   // the menu could not load at all (show a small note if you like)
  */
 (function (global) {
   'use strict';
@@ -41,18 +42,50 @@
     }
   }
 
+  // The menu normally loads from its own address. Some apps (the Astrocade iPhone app) block frames from
+  // other addresses inside games, so if the menu has not said 'loaded' after a few seconds the helper
+  // fetches the same menu page and shows it as an inline frame (its scripts and styles still come from
+  // the menu address, and it gets its own sandboxed origin, so the game still cannot read it).
+  var inlineHtml = null, menuAlive = false, fallbackTimer = null;
   function makeFrame() {
     frame = document.createElement('iframe');
     frame.title = 'Astro Tokens';
-    frame.src = opts.menuUrl;
+    if (inlineHtml) { frame.setAttribute('sandbox', 'allow-scripts'); frame.srcdoc = inlineHtml; }
+    else frame.src = opts.menuUrl;
     frame.referrerPolicy = 'no-referrer';
     frame.setAttribute('allowtransparency', 'true');
     var st = frame.style;
     st.position = 'fixed'; st.margin = '0'; st.padding = '0'; st.maxWidth = 'none'; st.border = '0'; st.background = 'transparent'; st.zIndex = String(opts.zIndex); st.colorScheme = 'normal';
-    place('pill');
+    place(layout === 'full' ? 'full' : 'pill');
     opts.parent.appendChild(frame);
     var mine = frame;
     frame.addEventListener('load', function () { setTimeout(function () { if (frame === mine) { menuLoaded = true; sayHello(); } }, 300); });
+    menuAlive = false;
+    clearTimeout(fallbackTimer);
+    fallbackTimer = setTimeout(function () { if (frame === mine && !menuAlive) noMenu(); }, opts.menuWait);
+    Astro.menuMode = inlineHtml ? 'inline' : 'url';
+  }
+  function inlineMenu(html, base) {
+    var parts = [["script-src 'self'", 'script-src ' + base], ["style-src 'self'", 'style-src ' + base],
+                 ['href="menu.css"', 'href="' + base + 'menu.css"'], ['src="menu.js"', 'src="' + base + 'menu.js"']];
+    for (var i = 0; i < parts.length; i++) { if (html.indexOf(parts[i][0]) < 0) return null; html = html.split(parts[i][0]).join(parts[i][1]); }
+    return html;
+  }
+  function noMenu() {
+    if (inlineHtml) { Astro.menuMode = 'none'; emit('menu-failed', { reason: 'inline_menu_silent' }); return; }
+    var base = opts.menuUrl.replace(/[^/]*$/, '');
+    fetch(base + 'index.html', { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
+      .then(function (html) {
+        var inl = inlineMenu(html, base);
+        if (!inl) throw new Error('menu_page_changed');
+        inlineHtml = inl;
+        var old = frame; frame = null; helloSent = false; menuLoaded = false;
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        makeFrame();
+        emit('menu-mode', { mode: 'inline' });
+      })
+      .catch(function (e) { Astro.menuMode = 'none'; emit('menu-failed', { reason: String(e && e.message || e) }); });
   }
 
   // Some browsers sometimes stop drawing the menu frame while it still takes taps (seen on Astrocade).
@@ -79,8 +112,9 @@
     if (!frame || e.source !== frame.contentWindow) return;   // only our menu frame
     var m = e.data;
     if (!m || typeof m !== 'object' || m.astro !== VERSION) return;
+    menuAlive = true;
     switch (m.type) {
-      case 'loaded': menuLoaded = true; sayHello(); break;
+      case 'loaded': menuAlive = true; menuLoaded = true; sayHello(); break;
       case 'layout': place(m.mode === 'full' ? 'full' : 'pill'); break;
       case 'write-proof':
         Promise.resolve().then(function () { return opts.lib.addPlayerScoreToLeaderboard(Number(m.score), 1); })
@@ -140,8 +174,8 @@
       if (!o || !o.lib || !o.game) throw new Error('Astro.init needs { lib, game }');
       opts = { lib: o.lib, game: o.game, realScore: o.realScore, menuUrl: o.menuUrl || MENU_URL, corner: o.corner || 'top-right',
                top: o.top != null ? o.top : 16, side: o.side != null ? o.side : 16, width: o.width || 300, height: o.height || 92,
-               parent: o.parent || document.documentElement, zIndex: o.zIndex || 2147483000, uiScale: o.uiScale };
-      makeFrame();
+               parent: o.parent || document.documentElement, zIndex: o.zIndex || 2147483000, uiScale: o.uiScale, menuWait: o.menuWait || 4000 };
+      if (o.menuInline) noMenu(); else makeFrame();
       global.addEventListener('message', onMessage);
       ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { global.addEventListener(ev, markActive, { passive: true, capture: true }); });
       (function countGameFrame() { gameRaf++; global.requestAnimationFrame(countGameFrame); })();
@@ -185,6 +219,8 @@
       });
     },
     profile: null,
+    /** 'url' (normal), 'inline' (fallback for apps that block the menu address) or 'none' (menu could not load). */
+    menuMode: 'url',
     /** Tell the server the item was handed out, so it is not offered again as unclaimed. */
     claim: function (purchaseId) { if (purchaseId) post('claim', { purchaseId: Number(purchaseId) }); },
     hasPass: function (id) { return Astro.passes.indexOf(id) >= 0; },
