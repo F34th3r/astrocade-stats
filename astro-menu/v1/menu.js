@@ -12,6 +12,9 @@
  *                 ready {verified, name, avatar, passes, unclaimed, reason}
  *                 purchase {req, status: 'bought'|'cancelled'|'failed', purchaseId, product, test, reason}
  *                 passes {list}      earned {amount, reason}      health {raf, vis} every 2 s
+ *                 profile {accountId, username, avatar, inventory, creator}     avatar-saved {req, ok, reason, avatar}
+ *   game -> menu (added): buy-item {id, req} (Astro Plaza only)   save-avatar {req, avatar} (Astro Plaza only)
+ *                 open {what: 'profile'|'history'|'games'|'creator'}
  */
 (function () {
   'use strict';
@@ -74,7 +77,18 @@
         if (S.verified && str(m.id, 40)) milestone(m.id);
         break;
       case 'open':
-        if (m.what === 'profile') openProfile();
+        if (m.what === 'profile' || m.what === 'history' || m.what === 'games' || m.what === 'creator') openProfile(m.what);
+        break;
+      case 'buy-item':
+        var rq = str(m.req, 64);
+        if (!rq) return;
+        if (!str(m.id, 40) || !/^[a-z0-9_-]{2,40}$/.test(m.id)) return send('purchase', { req: rq, status: 'failed', reason: 'bad_item' });
+        openBuy(m.id, rq, true);
+        break;
+      case 'save-avatar':
+        var ra = str(m.req, 64);
+        if (!ra || !m.avatar || typeof m.avatar !== 'object') return;
+        saveAvatar(ra, m.avatar);
         break;
       case 'buy':
         var req = str(m.req, 64);
@@ -139,7 +153,7 @@
     drawPill();
     send('ready', { verified: S.verified, name: st.username || null, avatar: st.avatar || null,
       passes: st.passes || [], unclaimed: st.unclaimed || [], reviewMode: !!st.review_mode });
-    if (S.verified) setInterval(tick, 60000);
+    if (S.verified) { sendProfile(); setInterval(tick, 60000); }
   }
   function failed(reason) {
     document.body.classList.remove('verifying');
@@ -216,7 +230,8 @@
   function openFull(which) {
     document.body.className = 'full-mode';
     send('layout', { mode: 'full' });
-    ['profile', 'buy', 'result'].forEach(function (k) { $(k).hidden = k !== which; });
+    ['profile', 'buy', 'result', 'history', 'games', 'creator'].forEach(function (k) { $(k).hidden = k !== which; });
+    $('sheet').scrollTop = 0;
     $('shade').hidden = false; $('sheet').hidden = false;
     S.shownAt = Date.now();
   }
@@ -225,10 +240,13 @@
     document.body.className = 'pill-mode';
     send('layout', { mode: 'pill' });
   }
-  function openProfile() {
+  function openProfile(page) {
     if (!S.verified) { if (S.hello && !S.busy) retry(); return; }
     if (S.buying) return;
     $('prof-msg').hidden = true;
+    if (page === 'history') return openHistory();
+    if (page === 'games') return openGames();
+    if (page === 'creator') return openCreator();
     drawProfile(); openFull('profile');
   }
   function retry() {
@@ -249,7 +267,9 @@
     rate_limited: 'Too many tries. Wait a minute.',
     too_fast: 'Hold the button a little longer.',
     ticket_expired: 'That took too long. Try again.',
-    price_changed: 'The price just changed. Try again.'
+    price_changed: 'The price just changed. Try again.',
+    plaza_only: 'Avatar items are sold in Astro Plaza.',
+    bad_item: 'That item is not for sale.'
   };
   function finish(status, data) {
     var m = { req: S.buying.req, status: status };
@@ -257,17 +277,19 @@
     S.buying = null;
     send('purchase', m);
   }
-  function openBuy(product, req) {
+  function openBuy(product, req, isItem) {
     if (S.buying) return send('purchase', { req: req, status: 'failed', reason: 'busy' });
     if (!S.verified) return send('purchase', { req: req, status: 'failed', reason: 'not_verified' });
-    S.buying = { req: req, product: product, ticket: null };
+    S.buying = { req: req, product: product, ticket: null, item: !!isItem };
     $('buy-msg').hidden = true;
-    rpc('astro_buy_start', { p_game: S.hello.game, p_product: product }).then(function (t) {
+    var call = isItem ? rpc('astro_item_start', { p_item: product }) : rpc('astro_buy_start', { p_game: S.hello.game, p_product: product });
+    call.then(function (t) {
       if (!S.buying || S.buying.req !== req) return;
-      if (!t.ok) { showResult(false, reasons[t.reason] || 'This purchase is not possible.'); return finish('failed', { product: product, reason: t.reason }); }
+      var key = isItem ? { item: product } : { product: product };
+      if (!t.ok) { showResult(false, reasons[t.reason] || 'This purchase is not possible.'); key.reason = t.reason; return finish('failed', key); }
       S.buying.ticket = t.ticket; S.buying.test = !!t.test;
       $('buy-name').textContent = t.name;
-      $('buy-desc').textContent = t.description || '';
+      $('buy-desc').textContent = isItem ? cap(t.rarity || '') + ' ' + kindName(t.kind) : (t.description || '');
       $('buy-odds').hidden = !t.odds; $('buy-odds').textContent = t.odds ? 'Odds: ' + t.odds : '';
       $('buy-price').textContent = fmt(t.price);
       $('buy-after').textContent = fmt(t.balance_after);
@@ -305,22 +327,30 @@
   function confirmBuy() {
     var b = S.buying; if (!b) return;
     $('hold').disabled = true; $('hold-label').textContent = 'Buying…';
-    rpc('astro_buy_confirm', { p_ticket: b.ticket, p_request: b.req }).then(function (r) {
+    var call = b.item ? rpc('astro_item_confirm', { p_ticket: b.ticket, p_request: b.req }) : rpc('astro_buy_confirm', { p_ticket: b.ticket, p_request: b.req });
+    call.then(function (r) {
       if (!r.ok) {
         if (r.reason === 'too_fast') { placeHold(); $('buy-msg').textContent = reasons.too_fast; $('buy-msg').hidden = false; return; }
         showResult(false, reasons[r.reason] || 'This purchase did not go through.');
-        return finish('failed', { product: b.product, reason: r.reason });
+        return finish('failed', b.item ? { item: b.product, reason: r.reason } : { product: b.product, reason: r.reason });
       }
       if (typeof r.balance === 'number') setBalance(r.balance);
+      if (b.item) {
+        if ((S.state.inventory || []).indexOf(r.item) < 0) (S.state.inventory = S.state.inventory || []).push(r.item);
+        showResult(true, 'It is yours. Try it on!');
+        finish('bought', { item: r.item, kind: r.kind });
+        sendProfile();
+        return;
+      }
       showResult(true, r.test ? 'Test purchase done. Nothing was charged.' : 'It is yours. Enjoy!');
       finish('bought', { purchaseId: r.purchase_id, product: r.product, test: !!r.test });
       if (r.kind === 'pass') rpc('astro_init', { p_game: S.hello.game }).then(function (st) { S.state = st; send('passes', { list: st.passes || [] }); }).catch(function () {});
     }).catch(function (e) {
       showResult(false, 'Something went wrong. Nothing was charged twice; try again.');
-      finish('failed', { product: b.product, reason: String(e.message) });
+      finish('failed', b.item ? { item: b.product, reason: String(e.message) } : { product: b.product, reason: String(e.message) });
     });
   }
-  function cancelBuy() { if (S.buying) finish('cancelled', { product: S.buying.product }); closeFull(); }
+  function cancelBuy() { if (S.buying) finish('cancelled', S.buying.item ? { item: S.buying.product } : { product: S.buying.product }); closeFull(); }
   function showResult(ok, text) {
     $('result-icon').className = 'result-icon' + (ok ? '' : ' bad');
     $('result-title').textContent = ok ? 'Bought' : 'Not bought';
@@ -328,7 +358,209 @@
     openFull('result');
   }
 
+  // ---------- profile data for the game (Astro Plaza draws the avatar from it) ----------
+  function sendProfile() {
+    var st = S.state || {};
+    send('profile', { accountId: st.account_id || null, username: st.username || null, avatar: st.avatar || {},
+      inventory: (st.inventory || []).slice(0, 500), creator: st.creator || null });
+  }
+  function saveAvatar(req, avatar) {
+    if (!S.verified) return send('avatar-saved', { req: req, ok: false, reason: 'not_verified' });
+    var raw; try { raw = JSON.stringify(avatar); } catch (e) { raw = ''; }
+    if (!raw || raw.length > 4000) return send('avatar-saved', { req: req, ok: false, reason: 'bad_avatar' });
+    rpc('astro_avatar_save', { p_avatar: avatar }).then(function (r) {
+      if (!r || !r.ok) return send('avatar-saved', { req: req, ok: false, reason: (r && r.reason) || 'failed' });
+      S.state.avatar = r.avatar; drawPill();
+      send('avatar-saved', { req: req, ok: true, avatar: r.avatar });
+      sendProfile();
+    }).catch(function (e) {
+      var msg = String(e && e.message || e), code = (msg.match(/not_owned|bad_item|bad_avatar|plaza_only|rate_limited/) || ['failed'])[0];
+      send('avatar-saved', { req: req, ok: false, reason: code });
+    });
+  }
+
+  // ---------- small DOM helpers (all text goes in as text) ----------
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; }
+  function cap(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function kindName(k) { return ({ shirt: 'shirt', pants: 'pants', tshirt: 'T-shirt', face: 'face', hair: 'hair', hat: 'hat', face_acc: 'face accessory', neck: 'neck item', back: 'back item', emote: 'emote' })[k] || 'item'; }
+  function when(t) { var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); }
+  function tag(text, cls) { return el('span', 'tag' + (cls ? ' ' + cls : ''), text); }
+  function loading(box) { box.textContent = ''; box.appendChild(el('p', 'muted small', 'Loading…')); }
+  function errorIn(box) { box.textContent = ''; box.appendChild(el('p', 'msg bad', 'Could not load. Try again in a moment.')); }
+
+  // ---------- purchases, with "Report a problem" ----------
+  function openHistory() {
+    openFull('history');
+    var box = $('history-list'); loading(box);
+    rpc('astro_my_purchases', { p_limit: 50 }).then(function (rows) {
+      box.textContent = '';
+      if (!rows || !rows.length) { box.appendChild(el('p', 'muted small', 'No purchases yet.')); return; }
+      rows.forEach(function (r) {
+        var row = el('div', 'row'), top = el('div', 'top');
+        top.appendChild(el('b', null, r.name)); top.appendChild(el('span', null, fmt(r.price)));
+        row.appendChild(top);
+        var sub = el('div', 'sub', (r.game || '') + ' · ' + when(r.at) + ' ');
+        if (r.refunded) sub.appendChild(tag('Refunded', 'no'));
+        else if (r.test) sub.appendChild(tag('Test', 'wait'));
+        else if (r.kind === 'product' && !r.claimed) sub.appendChild(tag('Not handed out yet', 'wait'));
+        row.appendChild(sub);
+        var act = el('div', 'act'), rep = el('button', 'mini', 'Report a problem'); rep.type = 'button';
+        rep.addEventListener('click', function () { reportForm(row, act, r); });
+        act.appendChild(rep); row.appendChild(act);
+        box.appendChild(row);
+      });
+    }).catch(function () { errorIn(box); });
+  }
+  function reportForm(row, act, r) {
+    act.textContent = '';
+    var t = el('textarea'); t.maxLength = 450; t.placeholder = 'What went wrong?';
+    var send1 = el('button', 'mini go', 'Send'); send1.type = 'button';
+    var no = el('button', 'mini', 'Cancel'); no.type = 'button';
+    act.appendChild(t); act.appendChild(send1); act.appendChild(no);
+    no.addEventListener('click', function () { openHistory(); });
+    send1.addEventListener('click', function () {
+      var msg = t.value.trim(); if (!msg) return;
+      send1.disabled = true;
+      if (r.kind === 'item') msg = 'Avatar item "' + r.name + '" (' + r.price + '): ' + msg;
+      rpc('astro_report', { p_game: r.game_id || '', p_purchase: r.kind === 'product' ? r.purchase_id : null, p_message: msg }).then(function (x) {
+        act.textContent = ''; act.appendChild(el('p', 'msg', x && x.ok ? 'Thanks. David will look at it.' : (x && x.reason === 'rate_limited' ? 'You sent a lot of reports today. Try tomorrow.' : 'Could not send. Try again.')));
+      }).catch(function (e) {
+        act.textContent = ''; act.appendChild(el('p', 'msg bad', /rate_limited/.test(String(e.message)) ? 'You sent a lot of reports today. Try tomorrow.' : 'Could not send. Try again.'));
+      });
+    });
+  }
+
+  // ---------- games played ----------
+  function openGames() {
+    openFull('games');
+    var box = $('games-list'); loading(box);
+    rpc('astro_my_games', {}).then(function (rows) {
+      box.textContent = '';
+      if (!rows || !rows.length) { box.appendChild(el('p', 'muted small', 'Play an Astro game and it shows up here.')); return; }
+      rows.forEach(function (g) {
+        var row = el('div', 'row'), top = el('div', 'top');
+        top.appendChild(el('b', null, g.name)); if (g.hub) top.appendChild(tag('Hub', 'ok'));
+        row.appendChild(top); row.appendChild(el('div', 'sub', 'Last played ' + when(g.last)));
+        if (g.id === S.hello.game) row.appendChild(el('div', 'sub', 'You are here.'));
+        box.appendChild(row);
+      });
+    }).catch(function () { errorIn(box); });
+  }
+
+  // ---------- creators ----------
+  var crReasons = {
+    not_owner: 'This game belongs to another Astrocade account.',
+    game_not_found: 'Astrocade does not know that game. Check the link.',
+    already_connected: 'That game is already connected.',
+    too_many_games: 'You can connect up to 10 games.',
+    blocked: 'Your creator account is blocked.',
+    bad_game: 'That does not look like an Astrocade game link.',
+    not_verified: 'Your Astro account is not connected yet.',
+    not_signed_in: 'Your Astro account is not connected yet.',
+    not_a_creator: 'Connect a game first.',
+    too_many_products: 'A game can sell up to 20 products.'
+  };
+  function openCreator() {
+    openFull('creator');
+    $('cr-msg').hidden = true;
+    loadCreator();
+  }
+  function loadCreator() {
+    var box = $('cr-games'); loading(box);
+    rpc('astro_creator_status', {}).then(function (c) {
+      var st = c.status;
+      $('cr-status').textContent = !st ? 'Connect a game you made on Astrocade. You get ' + (c.share_pct || 60) + '% of the tokens players spend in it, paid out ' + c.hold_days + ' days after each purchase.'
+        : st === 'pending' ? 'Waiting for David to approve you. You can already add products and test them for free in your game.'
+        : st === 'approved' ? 'Approved creator. Your share: ' + c.share_pct + '%. Shares are paid ' + c.hold_days + ' days after each purchase.'
+        : 'Your creator account is blocked.';
+      var earn = $('cr-earn'); earn.textContent = '';
+      if (st) {
+        earn.hidden = false;
+        earn.appendChild(el('b', null, 'Your share'));
+        earn.appendChild(el('div', 'sub', 'On hold: ' + fmt(c.earnings.pending) + ' · Paid out: ' + fmt(c.earnings.released)));
+        if (c.earnings.next_release) earn.appendChild(el('div', 'sub', 'Next payout: ' + when(c.earnings.next_release)));
+      } else earn.hidden = true;
+      box.textContent = '';
+      (c.games || []).forEach(function (g) { box.appendChild(creatorGame(g)); });
+    }).catch(function () { errorIn(box); });
+  }
+  function creatorGame(g) {
+    var row = el('div', 'row'), top = el('div', 'top');
+    top.appendChild(el('b', null, g.name));
+    top.appendChild(g.review_mode ? tag('In review', 'wait') : g.shop_open ? tag('Live', 'ok') : tag('Shop closed', 'no'));
+    row.appendChild(top);
+    var idl = el('div', 'sub', 'Game id for Astro.init: '); idl.appendChild(el('span', 'code', g.id)); row.appendChild(idl);
+    var list = el('div', 'list');
+    (g.products || []).forEach(function (p) {
+      var pr = el('div', 'sub');
+      pr.appendChild(document.createTextNode(p.name + ' · ' + p.kind + ' · ' + fmt(p.price) + ' '));
+      pr.appendChild(p.status === 'approved' ? tag('Approved', 'ok') : p.status === 'rejected' ? tag('Rejected', 'no') : tag('Waiting for review', 'wait'));
+      var rm = el('button', 'mini', 'Remove'); rm.type = 'button'; rm.style.marginLeft = '6px';
+      rm.addEventListener('click', function () {
+        if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = 'Tap again to remove'; return; }
+        rm.disabled = true;
+        rpc('astro_creator_remove_product', { p_game: g.id, p_id: p.id }).then(loadCreator).catch(function () { rm.textContent = 'Failed'; });
+      });
+      pr.appendChild(rm);
+      list.appendChild(pr);
+    });
+    row.appendChild(list);
+    var act = el('div', 'act'), add = el('button', 'mini go', 'Add a product'); add.type = 'button';
+    add.addEventListener('click', function () { productForm(act, g); });
+    act.appendChild(add); row.appendChild(act);
+    return row;
+  }
+  var BANDS = { small: [20, 60], medium: [61, 150], big: [151, 300], pass: [300, 1500] };
+  function productForm(act, g) {
+    act.textContent = '';
+    var f = el('div', 'card');
+    var id = el('input'); id.placeholder = 'Product id (like card_pack_10)'; id.maxLength = 40;
+    var name = el('input'); name.placeholder = 'Name players see'; name.maxLength = 40;
+    var kind = el('select');
+    [['small', 'Small boost (20–60)'], ['medium', 'Medium (61–150)'], ['big', 'Big bundle (151–300)'], ['pass', 'Pass, forever (300–1500)']].forEach(function (k) {
+      var o = el('option', null, k[1]); o.value = k[0]; kind.appendChild(o);
+    });
+    var price = el('input'); price.type = 'number'; price.inputMode = 'numeric'; price.placeholder = 'Price in tokens';
+    var desc = el('input'); desc.placeholder = 'What it does (short)'; desc.maxLength = 200;
+    var odds = el('input'); odds.placeholder = 'Odds, if it is random (like Common 70%, Rare 30%)'; odds.maxLength = 200;
+    var msg = el('p', 'msg', ''); msg.hidden = true;
+    var save = el('button', 'primary wide', 'Send for review'); save.type = 'button';
+    [id, name, kind, price, desc, odds, save, msg].forEach(function (x) { f.appendChild(x); });
+    act.appendChild(f);
+    save.addEventListener('click', function () {
+      var pid = id.value.trim().toLowerCase(), nm = name.value.trim(), k = kind.value, pr = parseInt(price.value, 10), b = BANDS[k];
+      var bad = !/^[a-z0-9_-]{2,40}$/.test(pid) ? 'Product id: 2–40 letters, digits, _ or -.' : !nm ? 'Give it a name.' :
+        !(pr >= b[0] && pr <= b[1]) ? 'Price for this kind: ' + b[0] + '–' + b[1] + '.' : '';
+      if (bad) { msg.textContent = bad; msg.hidden = false; return; }
+      save.disabled = true;
+      rpc('astro_creator_submit_product', { p_game: g.id, p_id: pid, p_name: nm, p_kind: k, p_price: pr,
+        p_description: desc.value.trim() || null, p_image: null, p_odds: odds.value.trim() || null }).then(function (r) {
+        if (r && r.ok) return loadCreator();
+        save.disabled = false; msg.textContent = crReasons[r && r.reason] || 'Could not save.'; msg.hidden = false;
+      }).catch(function (e) {
+        save.disabled = false; var m = String(e.message);
+        msg.textContent = /products_price_band/.test(m) ? 'That price does not fit the kind.' : crReasons[(m.match(/not_a_creator|not_your_game|too_many_products|rate_limited/) || [''])[0]] || 'Could not save.';
+        msg.hidden = false;
+      });
+    });
+  }
+  function connectGame() {
+    var link = $('cr-link').value.trim(), msg = $('cr-msg'), b = $('cr-connect');
+    if (!/[0-9A-Za-z]{26}/.test(link)) { msg.textContent = crReasons.bad_game; msg.hidden = false; return; }
+    b.disabled = true; msg.hidden = true;
+    verify({ action: 'creator_claim', astrocadeGameId: link }).then(function (r) {
+      b.disabled = false;
+      if (r && r.ok) { $('cr-link').value = ''; msg.textContent = (r.existing ? 'Already connected: ' : 'Connected: ') + r.name + '. Use the game id ' + r.game_id + ' in Astro.init.'; msg.hidden = false; return loadCreator(); }
+      msg.textContent = crReasons[(r && (r.reason || r.error))] || 'Could not connect. Try again.'; msg.hidden = false;
+    }).catch(function () { b.disabled = false; msg.textContent = 'Could not connect. Try again.'; msg.hidden = false; });
+  }
+
   // ---------- buttons ----------
+  $('go-history').addEventListener('click', openHistory);
+  $('go-games').addEventListener('click', openGames);
+  $('go-creator').addEventListener('click', openCreator);
+  $('cr-connect').addEventListener('click', connectGame);
+  Array.prototype.forEach.call(document.querySelectorAll('.back'), function (b) { b.addEventListener('click', function () { drawProfile(); openFull('profile'); }); });
   $('pill').addEventListener('click', openProfile);
   $('close').addEventListener('click', function () { if (S.buying) cancelBuy(); else closeFull(); });
   $('shade').addEventListener('click', function () { if (S.buying) cancelBuy(); else closeFull(); });

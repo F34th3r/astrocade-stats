@@ -42,8 +42,41 @@
         </div>
         <button id="daily-btn" type="button" class="primary">Claim</button>
       </div>
+      <div class="links">
+        <button id="go-history" type="button" class="secondary">Purchases</button>
+        <button id="go-games" type="button" class="secondary">Games</button>
+        <button id="go-creator" type="button" class="secondary">Creator</button>
+      </div>
       <p class="muted small">Earn tokens by playing any Astro game. Change your avatar in Astro Plaza.</p>
       <p id="prof-msg" class="msg" hidden></p>
+    </div>
+
+    <div id="history" hidden>
+      <button type="button" class="back">‹ Back</button>
+      <h2>Purchases</h2>
+      <p class="muted small">Something wrong with a purchase? Tap Report and tell us what happened.</p>
+      <div id="history-list" class="list"></div>
+    </div>
+
+    <div id="games" hidden>
+      <button type="button" class="back">‹ Back</button>
+      <h2>Your games</h2>
+      <div id="games-list" class="list"></div>
+    </div>
+
+    <div id="creator" hidden>
+      <button type="button" class="back">‹ Back</button>
+      <h2>Creator</h2>
+      <p id="cr-status" class="msg"></p>
+      <div class="card">
+        <b>Connect a game you made</b>
+        <p class="muted small">Paste the link of your game on Astrocade. You must be its owner.</p>
+        <input id="cr-link" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="200" placeholder="https://www.astrocade.com/games/…">
+        <button id="cr-connect" type="button" class="primary wide">Connect</button>
+        <p id="cr-msg" class="msg" hidden></p>
+      </div>
+      <div id="cr-earn" class="card" hidden></div>
+      <div id="cr-games" class="list"></div>
     </div>
 
     <div id="buy" hidden>

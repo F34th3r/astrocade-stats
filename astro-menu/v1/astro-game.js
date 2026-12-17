@@ -7,7 +7,9 @@
  *   const r = await Astro.buy('card_pack_10');   // r.status: 'bought' | 'cancelled' | 'failed'
  *   if (r.status === 'bought') { giveItem(r.product); Astro.claim(r.purchaseId); }
  *   Astro.on('purchase', r => ...)   // also fires at start for purchases the game never handed out
- *   Astro.hasPass('vip'); Astro.milestone('first_win'); Astro.openProfile();
+ *   Astro.hasPass('vip'); Astro.milestone('first_win'); Astro.openProfile();   // or openProfile('history' | 'games' | 'creator')
+ *   Astro.on('profile', p => ...)   // { accountId, username, avatar, inventory, creator }: draw the player's avatar
+ *   Astro Plaza only: await Astro.buyItem('hat_crown') → { status, item }; await Astro.saveAvatar(avatar) → { ok, avatar, reason }
  *   lib.addPlayerScoreToLeaderboard(Astro.leaderboardScore(real)); show Astro.decodeScore(entry.score)
  */
 (function (global) {
@@ -98,9 +100,19 @@
       case 'health': onHealth(m); break;
       case 'purchase':
         var r = { status: m.status, purchaseId: m.purchaseId || null, product: m.product || null, test: !!m.test, reason: m.reason || null };
+        if (m.item) { r.item = m.item; r.kind = m.kind || null; }
         var p = pending[m.req]; delete pending[m.req];
         if (p) p(r);
-        if (r.status === 'bought') emit('purchase', r);
+        if (r.status === 'bought') emit(m.item ? 'item' : 'purchase', r);
+        break;
+      case 'avatar-saved':
+        var pa = pending[m.req]; delete pending[m.req];
+        if (pa) pa({ ok: !!m.ok, avatar: m.avatar || null, reason: m.reason || null });
+        break;
+      case 'profile':
+        Astro.profile = { accountId: m.accountId || null, username: m.username || null, avatar: m.avatar || {},
+                          inventory: Array.isArray(m.inventory) ? m.inventory.slice() : [], creator: m.creator || null };
+        emit('profile', Astro.profile);
         break;
     }
   }
@@ -152,12 +164,33 @@
         setTimeout(function () { if (pending[req]) { delete pending[req]; resolve({ status: 'failed', reason: 'timeout' }); } }, 5 * 60000);
       });
     },
+    /** Astro Plaza only: buy an avatar item. Resolves { status: 'bought'|'cancelled'|'failed', item, reason }. */
+    buyItem: function (itemId) {
+      var req = newReq();
+      return new Promise(function (resolve) {
+        if (!frame) return resolve({ status: 'failed', reason: 'not_started' });
+        pending[req] = resolve;
+        post('buy-item', { id: String(itemId), req: req });
+        setTimeout(function () { if (pending[req]) { delete pending[req]; resolve({ status: 'failed', reason: 'timeout' }); } }, 5 * 60000);
+      });
+    },
+    /** Astro Plaza only: save the avatar (every worn item must be free or owned). Resolves { ok, avatar, reason }. */
+    saveAvatar: function (avatar) {
+      var req = newReq();
+      return new Promise(function (resolve) {
+        if (!frame) return resolve({ ok: false, reason: 'not_started' });
+        pending[req] = resolve;
+        post('save-avatar', { req: req, avatar: avatar });
+        setTimeout(function () { if (pending[req]) { delete pending[req]; resolve({ ok: false, reason: 'timeout' }); } }, 30000);
+      });
+    },
+    profile: null,
     /** Tell the server the item was handed out, so it is not offered again as unclaimed. */
     claim: function (purchaseId) { if (purchaseId) post('claim', { purchaseId: Number(purchaseId) }); },
     hasPass: function (id) { return Astro.passes.indexOf(id) >= 0; },
-    milestone: function (id) { post('milestone', { id: String(id) }); },
+    milestone: function (id) { post('milestone', { id: String(id) }); return Promise.resolve(); },
     activity: markActive,
-    openProfile: function () { post('open', { what: 'profile' }); },
+    openProfile: function (page) { post('open', { what: page === 'history' || page === 'games' || page === 'creator' ? page : 'profile' }); },
     /** Leaderboard scores of games that use Astro: write leaderboardScore(real), show decodeScore(score). */
     leaderboardScore: function (real) { return Math.max(0, Math.floor(Number(real) || 0)) * M; },
     decodeScore: function (score) { return Math.floor(Number(score) / M); },

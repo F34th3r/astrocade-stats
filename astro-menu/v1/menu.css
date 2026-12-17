@@ -82,3 +82,28 @@ h2 { margin: 0 0 6px; font-size: 22px; }
 .result-icon { display: grid; place-items: center; }
 .result-icon::after { content: "\2713"; color: #fff; font-size: 40px; font-weight: 800; }
 .result-icon.bad::after { content: "\2715"; }
+
+/* ---------- profile pages: purchases, games, creator ---------- */
+.links { display: flex; gap: 8px; margin: 0 0 12px; }
+.links .secondary { margin-top: 0; min-height: 44px; font-weight: 700; }
+.back { border: 0; background: transparent; color: var(--muted); font-weight: 700; padding: 6px 0; margin-bottom: 4px; }
+#history h2, #games h2, #creator h2 { margin: 2px 0 6px; }
+.list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.row { padding: 12px 14px; border-radius: 14px; background: var(--card); }
+.row .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.row .top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.row .act { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.mini { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; font-weight: 700; font-size: 13px; }
+.mini.go { background: var(--accent); border-color: var(--accent); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; background: var(--card2); color: var(--muted); }
+.tag.ok { background: rgba(70, 180, 120, .2); color: #9fe3bd; }
+.tag.wait { background: rgba(242, 193, 78, .16); color: var(--gold); }
+.tag.no { background: rgba(200, 80, 95, .2); color: #f3a7b1; }
+.card { padding: 14px; border-radius: 16px; background: var(--card); margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+input, select, textarea { width: 100%; box-sizing: border-box; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card2); color: inherit; font: inherit; font-size: 15px; }
+textarea { min-height: 70px; resize: vertical; }
+.wide { width: 100%; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; user-select: all; -webkit-user-select: all; }
