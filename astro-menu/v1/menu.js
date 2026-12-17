@@ -6,6 +6,7 @@
  *
  * PROTOCOL v1 (window.postMessage, every message is { astro: 1, type, ... })
  *   game -> menu: hello {game, astrocadeGameId, userId, realScore, helper}
+ *   menu -> game (also): products {list: [{id, name, kind, price, owned}]} after the player is verified
  *                 proof-written {id, ok, rank}      active      milestone {id}
  *                 open {what: 'profile'}            buy {id, req}       claim {purchaseId}
  *   menu -> game: layout {mode: 'pill'|'full'}      write-proof {id, score}
@@ -153,7 +154,16 @@
     drawPill();
     send('ready', { verified: S.verified, name: st.username || null, avatar: st.avatar || null,
       passes: st.passes || [], unclaimed: st.unclaimed || [], reviewMode: !!st.review_mode });
-    if (S.verified) { sendProfile(); setInterval(tick, 60000); }
+    if (S.verified) { sendProfile(); sendProducts(); setInterval(tick, 60000); }
+  }
+  // Prices for the game's own shop. The buy sheet still shows the server's price, and only that one is charged.
+  function sendProducts() {
+    if (!S.hello) return;
+    rpc('astro_products', { p_game: S.hello.game }).then(function (list) {
+      send('products', { list: (Array.isArray(list) ? list : []).slice(0, 50).map(function (p) {
+        return { id: str(p.id, 40), name: str(p.name, 60), kind: str(p.kind, 10), price: int(p.price) || 0, owned: !!p.owned };
+      }) });
+    }).catch(function () {});
   }
   function failed(reason) {
     document.body.classList.remove('verifying');
@@ -344,7 +354,7 @@
       }
       showResult(true, r.test ? 'Test purchase done. Nothing was charged.' : 'It is yours. Enjoy!');
       finish('bought', { purchaseId: r.purchase_id, product: r.product, test: !!r.test });
-      if (r.kind === 'pass') rpc('astro_init', { p_game: S.hello.game }).then(function (st) { S.state = st; send('passes', { list: st.passes || [] }); }).catch(function () {});
+      if (r.kind === 'pass') rpc('astro_init', { p_game: S.hello.game }).then(function (st) { S.state = st; send('passes', { list: st.passes || [] }); sendProducts(); }).catch(function () {});
     }).catch(function (e) {
       showResult(false, 'Something went wrong. Nothing was charged twice; try again.');
       finish('failed', b.item ? { item: b.product, reason: String(e.message) } : { product: b.product, reason: String(e.message) });

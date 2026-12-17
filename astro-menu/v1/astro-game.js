@@ -12,6 +12,7 @@
  *   Astro Plaza only: await Astro.buyItem('hat_crown') → { status, item }; await Astro.saveAvatar(avatar) → { ok, avatar, reason }
  *   lib.addPlayerScoreToLeaderboard(Astro.leaderboardScore(real)); show Astro.decodeScore(entry.score)
  *   Astro.on('menu-failed', e => ...)   // the menu could not load at all (show a small note if you like)
+ *   Astro.price('vip') → 900 (or null until the menu sent prices; Astro.on('products', list => redraw shop))
  */
 (function (global) {
   'use strict';
@@ -130,6 +131,10 @@
         (m.unclaimed || []).forEach(function (u) { emit('purchase', { status: 'bought', purchaseId: u.purchase_id, product: u.product, test: !!u.test, unclaimed: true }); });
         break;
       case 'passes': Astro.passes = Array.isArray(m.list) ? m.list.slice() : []; emit('passes', Astro.passes); break;
+      case 'products':
+        Astro.products = (Array.isArray(m.list) ? m.list : []).map(function (p) { return { id: String(p.id), name: String(p.name), kind: String(p.kind), price: Number(p.price) || 0, owned: !!p.owned }; });
+        emit('products', Astro.products);
+        break;
       case 'earned': emit('earned', { amount: m.amount, reason: m.reason }); break;
       case 'health': onHealth(m); break;
       case 'purchase':
@@ -224,6 +229,10 @@
     /** Tell the server the item was handed out, so it is not offered again as unclaimed. */
     claim: function (purchaseId) { if (purchaseId) post('claim', { purchaseId: Number(purchaseId) }); },
     hasPass: function (id) { return Astro.passes.indexOf(id) >= 0; },
+    /** Products of this game with their token prices, sent by the menu once the player is verified (event 'products'). */
+    products: [],
+    /** Price in tokens to show next to a product in the game's own shop, or null before the menu sent it. */
+    price: function (id) { for (var i = 0; i < Astro.products.length; i++) if (Astro.products[i].id === id) return Astro.products[i].price; return null; },
     milestone: function (id) { post('milestone', { id: String(id) }); return Promise.resolve(); },
     activity: markActive,
     openProfile: function (page) { post('open', { what: page === 'history' || page === 'games' || page === 'creator' ? page : 'profile' }); },
