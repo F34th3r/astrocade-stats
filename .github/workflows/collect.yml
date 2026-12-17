@@ -5,7 +5,7 @@ on:
     - cron: "7,37 * * * *"       # every 30 minutes (off the busy :00/:30); every 2 hours it reads all creators
   push:
     branches: [main]
-    paths: ["access/grants/**"]  # a new or revoked access code: rebuild the website right away
+    paths: ["access/grants/**", "astro-menu/**"]  # a new or revoked access code, or an Astro Menu change: rebuild the website right away
   workflow_dispatch:
     inputs:
       mode:
@@ -144,6 +144,15 @@ jobs:
             gzip -c data/astrocade.db | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:DATA_KEY -out astrocade.db.gz.enc
             gh release view db >/dev/null 2>&1 || gh release create db --title "Database backup" --notes "Encrypted daily backup of the database."
             gh release upload db astrocade.db.gz.enc --clobber
+          fi
+
+      - name: Add the Astro Menu (public, no data; see astro-menu/README.md)
+        run: |
+          if [ -d astro-menu ]; then
+            rm -rf site/astro-menu
+            cp -r astro-menu site/astro-menu
+            rm -f site/astro-menu/README.md
+            ls -R site/astro-menu
           fi
 
       - name: Last check before publishing

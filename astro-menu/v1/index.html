@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src https: data:; connect-src https://sluiayafuftcftoqjcka.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Astro Menu</title>
+<link rel="stylesheet" href="menu.css">
+</head>
+<body class="pill-mode">
+  <!-- Pill: always visible in a corner of the game -->
+  <button id="pill" type="button" aria-label="Astro profile">
+    <span id="pill-head" class="head" aria-hidden="true"></span>
+    <span class="pill-text">
+      <span id="pill-name" class="name">Astro</span>
+      <span class="bal"><span class="tok" aria-hidden="true"></span><b id="pill-bal">…</b></span>
+    </span>
+    <span id="pill-dot" class="dot" hidden></span>
+    <span id="pill-spin" class="spin" aria-hidden="true"></span>
+  </button>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Full screen: profile or buy sheet -->
+  <div id="shade" hidden></div>
+  <section id="sheet" hidden aria-modal="true" role="dialog" aria-labelledby="sheet-title">
+    <button id="close" type="button" aria-label="Close">×</button>
+
+    <div id="profile" hidden>
+      <div class="who">
+        <span id="prof-head" class="head big" aria-hidden="true"></span>
+        <div>
+          <h2 id="sheet-title" class="prof-name">Astro</h2>
+          <p class="muted">Astro account</p>
+        </div>
+      </div>
+      <div class="balance"><span class="tok big" aria-hidden="true"></span><b id="prof-bal">0</b><span class="muted">Astro Tokens</span></div>
+      <div class="daily">
+        <div>
+          <b>Daily reward</b>
+          <div id="streak" class="streak" aria-label="Streak"></div>
+        </div>
+        <button id="daily-btn" type="button" class="primary">Claim</button>
+      </div>
+      <p class="muted small">Earn tokens by playing any Astro game. Change your avatar in Astro Plaza.</p>
+      <p id="prof-msg" class="msg" hidden></p>
+    </div>
+
+    <div id="buy" hidden>
+      <p id="buy-test" class="test" hidden>Review mode: test purchase, nothing is charged</p>
+      <h2 id="buy-name">Product</h2>
+      <p id="buy-desc" class="muted"></p>
+      <p id="buy-odds" class="odds" hidden></p>
+      <div class="price-row">
+        <span>Price</span><b><span class="tok" aria-hidden="true"></span><span id="buy-price">0</span></b>
+      </div>
+      <div class="price-row muted">
+        <span>Your balance after</span><b id="buy-after">0</b>
+      </div>
+      <div id="hold-zone" class="hold-zone">
+        <button id="hold" type="button" class="hold">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="54"/><circle id="ring" class="ring" cx="60" cy="60" r="54"/></svg>
+          <span id="hold-label">Hold to buy</span>
+        </button>
+      </div>
+      <p id="buy-msg" class="msg" hidden></p>
+      <button id="cancel" type="button" class="secondary">Cancel</button>
+    </div>
+
+    <div id="result" hidden>
+      <div id="result-icon" class="result-icon" aria-hidden="true"></div>
+      <h2 id="result-title">Bought</h2>
+      <p id="result-text" class="muted"></p>
+      <button id="result-ok" type="button" class="primary">OK</button>
+    </div>
+  </section>
+  <script src="menu.js"></script>
+</body>
+</html>
