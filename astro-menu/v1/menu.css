@@ -26,7 +26,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #pill:active { transform: scale(.98); }
 .pill-text { display: flex; flex-direction: column; min-width: 0; }
 .pill-text .name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100px; }
-.pill-text .bal b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.pill-text .bal { white-space: nowrap; }
+.pill-text .bal b { font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dot { position: absolute; top: 8px; right: 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }
 .spin { position: absolute; right: 12px; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--gold);
   border-radius: 50%; animation: spin 0.9s linear infinite; display: none; }

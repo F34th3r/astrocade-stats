@@ -159,7 +159,7 @@
     document.body.classList.remove('verifying');
     S.verified = false;
     $('pill-name').textContent = 'Astro';
-    $('pill-bal').textContent = 'Tap to retry';
+    $('pill-bal').textContent = 'Retry';
     send('ready', { verified: false, reason: reason });
   }
 
@@ -203,7 +203,7 @@
   }
   function drawPill() {
     var st = S.state || {};
-    if (!S.verified) { $('pill-name').textContent = 'Astro'; $('pill-bal').textContent = 'Tap to retry'; return; }
+    if (!S.verified) { $('pill-name').textContent = 'Astro'; $('pill-bal').textContent = 'Retry'; return; }
     $('pill-name').textContent = st.username || 'Player';
     $('pill-bal').textContent = fmt(st.balance);
     paintHead($('pill-head'), st);
