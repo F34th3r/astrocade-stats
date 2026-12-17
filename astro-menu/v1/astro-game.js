@@ -39,6 +39,40 @@
     }
   }
 
+  function makeFrame() {
+    frame = document.createElement('iframe');
+    frame.title = 'Astro Tokens';
+    frame.src = opts.menuUrl;
+    frame.referrerPolicy = 'no-referrer';
+    frame.setAttribute('allowtransparency', 'true');
+    var st = frame.style;
+    st.position = 'fixed'; st.margin = '0'; st.padding = '0'; st.maxWidth = 'none'; st.border = '0'; st.background = 'transparent'; st.zIndex = String(opts.zIndex); st.colorScheme = 'normal';
+    place('pill');
+    opts.parent.appendChild(frame);
+    var mine = frame;
+    frame.addEventListener('load', function () { setTimeout(function () { if (frame === mine) { menuLoaded = true; sayHello(); } }, 300); });
+  }
+
+  // Some browsers sometimes stop drawing the menu frame while it still takes taps (seen on Astrocade).
+  // The menu reports how many frames it drew every 2 s; if it drew none twice in a row while the game
+  // itself is drawing, the frame is rebuilt (at most twice per visit). The new menu proves the player again.
+  var gameRaf = 0, stalls = 0, rebuilds = 0;
+  function onHealth(m) {
+    var gr = gameRaf; gameRaf = 0;
+    emit('health', { raf: m.raf, vis: m.vis, gameRaf: gr, rebuilds: rebuilds });
+    var stalled = m.raf === 0 && m.vis === 'visible' && document.visibilityState === 'visible' && gr > 10;
+    stalls = stalled ? stalls + 1 : 0;
+    if (stalls >= 2 && rebuilds < 2) rebuild();
+  }
+  function rebuild() {
+    rebuilds++; stalls = 0;
+    Object.keys(pending).forEach(function (k) { var p = pending[k]; delete pending[k]; p({ status: 'failed', reason: 'menu_restarted' }); });
+    var old = frame; frame = null; helloSent = false; menuLoaded = false;
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    makeFrame();
+    emit('rebuilt', { count: rebuilds });
+  }
+
   function onMessage(e) {
     if (!frame || e.source !== frame.contentWindow) return;   // only our menu frame
     var m = e.data;
@@ -61,6 +95,7 @@
         break;
       case 'passes': Astro.passes = Array.isArray(m.list) ? m.list.slice() : []; emit('passes', Astro.passes); break;
       case 'earned': emit('earned', { amount: m.amount, reason: m.reason }); break;
+      case 'health': onHealth(m); break;
       case 'purchase':
         var r = { status: m.status, purchaseId: m.purchaseId || null, product: m.product || null, test: !!m.test, reason: m.reason || null };
         var p = pending[m.req]; delete pending[m.req];
@@ -94,18 +129,10 @@
       opts = { lib: o.lib, game: o.game, realScore: o.realScore, menuUrl: o.menuUrl || MENU_URL, corner: o.corner || 'top-right',
                top: o.top != null ? o.top : 16, side: o.side != null ? o.side : 16, width: o.width || 300, height: o.height || 92,
                parent: o.parent || document.documentElement, zIndex: o.zIndex || 2147483000, uiScale: o.uiScale };
-      frame = document.createElement('iframe');
-      frame.title = 'Astro Tokens';
-      frame.src = opts.menuUrl;
-      frame.referrerPolicy = 'no-referrer';
-      frame.setAttribute('allowtransparency', 'true');
-      var st = frame.style;
-      st.position = 'fixed'; st.margin = '0'; st.padding = '0'; st.maxWidth = 'none'; st.border = '0'; st.background = 'transparent'; st.zIndex = String(opts.zIndex); st.colorScheme = 'normal';
-      place('pill');
-      opts.parent.appendChild(frame);
+      makeFrame();
       global.addEventListener('message', onMessage);
       ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { global.addEventListener(ev, markActive, { passive: true, capture: true }); });
-      frame.addEventListener('load', function () { setTimeout(function () { menuLoaded = true; sayHello(); }, 300); });
+      (function countGameFrame() { gameRaf++; global.requestAnimationFrame(countGameFrame); })();
       Promise.resolve().then(function () { return opts.lib.getUserGameState(); }).then(function (s) {
         opts.userId = s && s.userId; opts.astrocadeGameId = o.astrocadeGameId || (s && s.gameId);
         if (!opts.userId) { readyInfo = { verified: false, reason: 'no_astrocade_user' }; readyWaiters.splice(0).forEach(function (fn) { fn(readyInfo); }); return; }

@@ -11,7 +11,7 @@
  *   menu -> game: layout {mode: 'pill'|'full'}      write-proof {id, score}
  *                 ready {verified, name, avatar, passes, unclaimed, reason}
  *                 purchase {req, status: 'bought'|'cancelled'|'failed', purchaseId, product, test, reason}
- *                 passes {list}      earned {amount, reason}
+ *                 passes {list}      earned {amount, reason}      health {raf, vis} every 2 s
  */
 (function () {
   'use strict';
@@ -37,6 +37,15 @@
       waiters[key] = function (m) { clearTimeout(t); delete waiters[key]; resolve(m); };
     });
   }
+  // Health report every 2 s: how many frames this page drew. 0 while visible means the browser is not
+  // drawing the menu (seen once on Astrocade); the helper can then rebuild the frame.
+  var rafN = 0, healthOn = false;
+  function countFrame() { rafN++; requestAnimationFrame(countFrame); }
+  function startHealth() {
+    if (healthOn) return; healthOn = true;
+    requestAnimationFrame(countFrame);
+    setInterval(function () { send('health', { raf: rafN, vis: document.visibilityState }); rafN = 0; }, 2000);
+  }
   var str = function (v, max) { return typeof v === 'string' && v.length > 0 && v.length <= max ? v : null; };
   var int = function (v) { return typeof v === 'number' && isFinite(v) ? Math.floor(v) : null; };
 
@@ -52,6 +61,7 @@
         S.hello = { game: game, agid: agid, uid: uid, real: Math.max(0, int(m.realScore) || 0) };
         var z = typeof m.uiScale === 'number' && m.uiScale >= 0.8 && m.uiScale <= 3 ? m.uiScale : 1;
         document.documentElement.style.zoom = String(z);   // match the game's pixel size
+        startHealth();
         start();
         break;
       case 'proof-written':
