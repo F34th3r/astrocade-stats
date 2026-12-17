@@ -183,7 +183,7 @@
     $('pill-name').textContent = st.username || 'Player';
     $('pill-bal').textContent = fmt(st.balance);
     paintHead($('pill-head'), st);
-    $('pill-dot').hidden = !st.daily_ready;
+    $('pill-dot').hidden = !!st.review_mode || !st.daily_ready;
   }
   function drawProfile() {
     var st = S.state;
@@ -192,8 +192,9 @@
     $('prof-bal').textContent = fmt(st.balance);
     var s = $('streak'); s.textContent = '';
     for (var i = 1; i <= 6; i++) { var d = document.createElement('i'); if (i <= Math.min(6, st.daily_streak || 0)) d.className = 'on'; s.appendChild(d); }
-    var b = $('daily-btn'); b.disabled = !st.daily_ready; b.textContent = st.daily_ready ? 'Claim' : 'Claimed';
-    $('pill-dot').hidden = !st.daily_ready;
+    var b = $('daily-btn'), rev = !!st.review_mode;   // review mode: testers earn nothing here
+    b.disabled = rev || !st.daily_ready; b.textContent = rev ? 'Off in review' : st.daily_ready ? 'Claim' : 'Claimed';
+    $('pill-dot').hidden = rev || !st.daily_ready;
   }
   var toastTimer;
   function toast(text) {
