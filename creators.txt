@@ -164,6 +164,7 @@ ATSAM_Studio
 ATX5000
 AURA_7
 AURA_RAYEED
+AY9NXStudio
 AYAN11
 AYAZ1786
 AZgamestudio
@@ -2096,6 +2097,7 @@ LuccaGFX
 Luci13
 Lucian
 Lucifer_1444
+Lucifer_craft_industries
 LuckGame
 Lucky7777777
 LuckyX
@@ -2694,6 +2696,7 @@ PlayBoom
 PlayMaster1777
 PlayStormX
 PlayTheGame
+PlayVerse
 Playcon.01
 Playcraft
 Playerandmaker
@@ -3469,6 +3472,7 @@ The_incone77
 Thee.
 Thegamerfamily
 Thegreatgame1
+Theodore_Playzz
 Therashiid11
 Thexz
 Theyfwtoni5
@@ -3635,6 +3639,7 @@ VibeCreator
 Vicente
 Vicks
 Vida
+ViewWrap5347
 VinceDev
 VineHake6149
 VineNineOff
@@ -5464,6 +5469,7 @@ hansenduan
 hanumangau
 hanykapil8
 hao123
+hapbird
 happy_cactus
 happybear
 happygooseman
@@ -5573,6 +5579,7 @@ hunglong
 hunterhart
 hunterworld
 hunterxuhh
+huntingjob
 hussplay
 huterix
 huyenkhmt.
@@ -7094,6 +7101,7 @@ precious_games
 preetigoya
 premabhima
 priknk143
+prime_vision_studio
 prime_vision_studios
 primegame
 primeshadan
@@ -7232,6 +7240,7 @@ realalan
 realalphagamer
 realmadrid
 realpatonyt
+rebel72
 rebel_kid
 redbluarat
 reddemon2017
