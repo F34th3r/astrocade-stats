@@ -634,6 +634,7 @@ Blayze.x2
 Blaze0
 Blaze_Carter
 Bleezer
+Blind
 BlitzKing
 BlitzStudio
 Blitzangriff
@@ -754,6 +755,7 @@ Cephanix
 ChaNd03
 Chaaa
 Chach2008
+ChaiAurCheatCode
 Chameleon
 Chaotic_gaming
 Charged_Brain
@@ -2476,6 +2478,7 @@ NOAH67
 NOBIT
 NONAMES
 NOTMIKO
+NOT_REXY
 NOVADEV
 NP_12RAG
 NSD
@@ -3313,6 +3316,7 @@ Sonic3boyy
 SonicComics
 Sonic_boomdex
 Sonic_theHEDGEHOGgamer
+Sonicmewing
 Sonicoolguy
 Sonu_creator1234
 Soph
@@ -3820,11 +3824,13 @@ World_waar
 Worldofgames
 WortLoo7096
 WrenLaid4914
+X.Fatima.07
 XKINGX
 XRAY
 XREX
 XSO_3.33
 XSTUDIO
+XTREME__HUB
 XTRMRaze
 XTYZ17
 XYED.GAMER.0026
@@ -4917,6 +4923,7 @@ daniel.loz
 daniel.mar
 daniel2014
 danielarod
+danieljm99
 danielsanc
 danilocruz
 danish0009
