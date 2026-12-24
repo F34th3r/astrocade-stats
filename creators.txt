@@ -471,6 +471,7 @@ Astrobaba
 Astrocade11
 Astrocade2.0
 AstrocadeHelp
+AstrocadeHuB
 AstrocadeKing
 Astrocade_001
 Astrocade_Game
@@ -4542,6 +4543,7 @@ ayushraj86
 ayyankhan
 azam__khan
 azamshaiga
+azathoth
 aziza21133
 azkadumai6
 azkahassan
@@ -8347,6 +8349,7 @@ vidar
 vigz
 vihaansewd
 vihanga201
+vijayanand
 villain938
 vimalkumar9361
 vincejim91
