@@ -3112,6 +3112,7 @@ SPIDER.MAN
 SPOODER
 SQUIDxDORA
 SR15
+SRAU101
 SRGameLab
 SSG
 SSTAR
@@ -3612,6 +3613,7 @@ Tiny
 TinyJay
 TinyTrack
 TioNick
+Tio_Nick_Studios
 Tirpizt
 TitanXPlayZone
 Tito1
