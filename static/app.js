@@ -701,6 +701,85 @@
         <td class="r muted hide-sm">${r.age != null ? (r.age >= 365 ? (r.age / 365).toFixed(1) + "y" : r.age >= 30 ? Math.round(r.age / 30) + "mo" : r.age + "d") : "–"}</td></tr>`).join(""));
   }
 
+  // ---------- export my data (client-side; works on the locked static site)
+  function _crc32(bytes) {
+    let t = _crc32.t;
+    if (!t) { t = _crc32.t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } }
+    let crc = -1; for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ t[(crc ^ bytes[i]) & 0xFF]; return (crc ^ -1) >>> 0;
+  }
+  function _storeZip(files) {  // store-only ZIP, no dependency
+    const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255];
+    const chunks = [], central = []; let offset = 0;
+    for (const f of files) {
+      const name = new TextEncoder().encode(f.name), data = f.data, crc = _crc32(data);
+      const local = [].concat([0x50, 0x4b, 0x03, 0x04], u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+      chunks.push(new Uint8Array(local), name, data);
+      const cen = [].concat([0x50, 0x4b, 0x01, 0x02], u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset));
+      central.push(new Uint8Array(cen), name);
+      offset += local.length + name.length + data.length;
+    }
+    let cenSize = 0; central.forEach((c) => (cenSize += c.length));
+    const eocd = [].concat([0x50, 0x4b, 0x05, 0x06], u16(0), u16(0), u16(files.length), u16(files.length), u32(cenSize), u32(offset), u16(0));
+    return new Blob([...chunks, ...central, new Uint8Array(eocd)], { type: "application/zip" });
+  }
+  const _cell = (v) => (v == null ? "" : /[",\n]/.test("" + v) ? '"' + ("" + v).replace(/"/g, '""') + '"' : "" + v);
+  const _csv = (rows) => rows.map((r) => r.map(_cell).join(",")).join("\n");
+  const _iso = (t) => (t ? new Date(t * 1000).toISOString() : "");
+  async function exportMyData(btn) {
+    const old = btn.textContent; btn.disabled = true; btn.textContent = "Preparing…";
+    try {
+      const enc = new TextEncoder();
+      const ov = await api("/api/overview"), me = ov.me;
+      const gj = await api("/api/games?mine=1&limit=1000"), games = gj.rows || [];
+      let money = null; try { money = await api("/api/money"); } catch (e) {}
+      const per = money && money.ready ? money.settings.per_play : 0;
+      const gHead = ["title", "game_id", "plays", "est_earnings_usd", "likes", "shares", "comments", "remixes", "review_status", "is_remix", "has_leaderboard", "rank", "first_published", "created_at", "last_hour", "last_24h", "last_7d"];
+      const gRows = games.map((g) => [g.title, g.game_id, g.plays, per ? (g.plays * per).toFixed(2) : "", g.likes, g.shares, g.comments, g.remix_count, g.review_status, g.is_remix ? 1 : 0, g.has_leaderboard ? 1 : 0, g.rank, _iso(g.first_published), _iso(g.created_at), g.h1, g.d1, g.d7]);
+      btn.textContent = "Reading history…";
+      const hist = [["game_id", "title", "timestamp_iso", "unix", "plays"]];
+      const perGameSeries = {};
+      for (const g of games) {
+        try { const d = await api(`/api/game/${g.game_id}`); perGameSeries[g.game_id] = d.series || []; for (const pt of d.series || []) hist.push([g.game_id, g.title, _iso(pt[0]), pt[0], pt[1]]); } catch (e) {}
+      }
+      const tot = [["timestamp_iso", "unix", "total_plays"], ...(me.series || []).map((p) => [_iso(p[0]), p[0], p[1]])];
+      const foll = [["timestamp_iso", "unix", "followers"], ...(me.followers_series || []).map((p) => [_iso(p[0]), p[0], p[1]])];
+      const account = {
+        exported_at: new Date().toISOString(), source: "Astrocade Tracker", username: me.username, owner_id: me.owner_id,
+        total_plays: me.total_plays, followers: me.followers, following: me.followees, friends: me.friends, games_count: me.games,
+        rank_by_plays: me.rank, rank_by_followers: me.rank_followers, creators_total: me.creators_total,
+        estimated_earnings_usd: money && money.ready ? money.earned : null,
+        earnings_rate_per_1000_plays: per ? +(per * 1000).toFixed(4) : null,
+        games: games.map((g) => ({ ...g, play_history: perGameSeries[g.game_id] || [] })),
+        total_plays_history: me.series || [], followers_history: me.followers_series || [],
+      };
+      const readme = ["Astrocade Tracker — your data export", "Exported: " + new Date().toISOString(), "", "Files:",
+        "- account.json: everything about your account (games + full play history + totals).",
+        "- games.csv: one row per game, with estimated earnings.",
+        "- play_history_by_game.csv: every recorded play-count snapshot, per game.",
+        "- total_plays_history.csv: your account's total plays over time.",
+        "- followers_history.csv: your follower count over time.", "",
+        "Play counts and timestamps are from Astrocade. Earnings are an estimate at your rate.",
+        "Times are UTC (ISO 8601) plus the raw unix seconds."].join("\n");
+      const file = (n, str) => ({ name: n, data: enc.encode(str) });
+      const blob = _storeZip([
+        file("account.json", JSON.stringify(account, null, 2)),
+        file("games.csv", _csv([gHead, ...gRows])),
+        file("play_history_by_game.csv", _csv(hist)),
+        file("total_plays_history.csv", _csv(tot)),
+        file("followers_history.csv", _csv(foll)),
+        file("README.txt", readme),
+      ]);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = `astrocade-data-${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+      btn.textContent = "Downloaded ✓"; setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 2500);
+    } catch (e) {
+      btn.textContent = old; btn.disabled = false; alert("Export failed: " + (e && e.message ? e.message : e));
+    }
+  }
+  { const b = document.getElementById("exportBtn"); if (b) b.addEventListener("click", (e) => exportMyData(e.currentTarget)); }
+
   // ---------- categories
   const placementChip = (p) => `<span class="chip ${p.rank <= 3 ? "top" : ""}" data-game="${p.game_id}">${p.thumbnail ? `<img src="${esc(sized(p.thumbnail, 80))}" alt="">` : `<span class="ph"></span>`}<span><span class="rk">#${p.rank}</span> ${esc(p.label)}</span><span class="muted">· ${esc(p.title)}</span></span>`;
 
