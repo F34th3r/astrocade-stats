@@ -741,6 +741,13 @@
       for (const g of games) {
         try { const d = await api(`/api/game/${g.game_id}`); perGameSeries[g.game_id] = d.series || []; for (const pt of d.series || []) hist.push([g.game_id, g.title, _iso(pt[0]), pt[0], pt[1]]); } catch (e) {}
       }
+      btn.textContent = "Reading categories…";
+      let cats = null; try { cats = await api("/api/categories"); } catch (e) {}
+      const mineCat = (cats && cats.mine) || { now: [], history: [], best_ever: [], hours: 0, days: 0 };
+      const nowMap = {}; for (const nn of mineCat.now || []) nowMap[nn.game_id + "|" + nn.category] = nn.rank;
+      const catHead = ["game_id", "title", "category", "label", "best_rank", "currently_listed", "current_rank", "first_seen", "last_seen"];
+      const catRows = (mineCat.history || []).map((c) => [c.game_id, c.title, c.category, c.label, c.best_rank, (c.game_id + "|" + c.category) in nowMap ? "yes" : "no", nowMap[c.game_id + "|" + c.category] ?? "", _iso(c.first_ts), _iso(c.last_ts)]);
+      const insights = {}; for (const k of ["audience", "comments", "updates", "timing", "gaps", "launches", "categories", "trends"]) { try { insights[k] = await api("/api/insights/" + k); } catch (e) {} }
       const tot = [["timestamp_iso", "unix", "total_plays"], ...(me.series || []).map((p) => [_iso(p[0]), p[0], p[1]])];
       const foll = [["timestamp_iso", "unix", "followers"], ...(me.followers_series || []).map((p) => [_iso(p[0]), p[0], p[1]])];
       const account = {
@@ -751,19 +758,25 @@
         earnings_rate_per_1000_plays: per ? +(per * 1000).toFixed(4) : null,
         games: games.map((g) => ({ ...g, play_history: perGameSeries[g.game_id] || [] })),
         total_plays_history: me.series || [], followers_history: me.followers_series || [],
+        categories: { now: mineCat.now || [], history: mineCat.history || [], best_ever: mineCat.best_ever || [], hours_in_categories: mineCat.hours, days_tracked: mineCat.days },
+        insights,
       };
       const readme = ["Astrocade Tracker — your data export", "Exported: " + new Date().toISOString(), "", "Files:",
         "- account.json: everything about your account (games + full play history + totals).",
-        "- games.csv: one row per game, with estimated earnings.",
+        "- games.csv: one row per game, with likes, shares, comment and remix counts, and estimated earnings.",
+        "- categories.csv: every category your games have appeared in, with best rank and dates.",
         "- play_history_by_game.csv: every recorded play-count snapshot, per game.",
         "- total_plays_history.csv: your account's total plays over time.",
         "- followers_history.csv: your follower count over time.", "",
+        "account.json also holds your category placements and the Insights analyses (audience, comment themes, updates, timing).",
+        "Note: likes/shares/comments are current totals (Astrocade keeps no history for them); only play counts and followers have a time series.",
         "Play counts and timestamps are from Astrocade. Earnings are an estimate at your rate.",
         "Times are UTC (ISO 8601) plus the raw unix seconds."].join("\n");
       const file = (n, str) => ({ name: n, data: enc.encode(str) });
       const blob = _storeZip([
         file("account.json", JSON.stringify(account, null, 2)),
         file("games.csv", _csv([gHead, ...gRows])),
+        file("categories.csv", _csv([catHead, ...catRows])),
         file("play_history_by_game.csv", _csv(hist)),
         file("total_plays_history.csv", _csv(tot)),
         file("followers_history.csv", _csv(foll)),
