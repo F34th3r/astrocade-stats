@@ -481,6 +481,7 @@ Astro_world
 Astrobaba
 Astrocade11
 Astrocade2.0
+Astrocade3.0
 AstrocadeHelp
 AstrocadeHuB
 AstrocadeHub
@@ -1049,6 +1050,7 @@ Doremon00
 DotAims6295
 Dr.BenX
 Dr.Doom
+Dr.doom_10
 Dr3amybee
 Dr9
 DrDoom
@@ -3917,6 +3919,7 @@ WHYF1
 WRLD
 WRONG
 WTD2026
+WXTRAAAAAAA
 WaR_RioR
 Wabbs
 Waddleyduck101
@@ -4774,6 +4777,7 @@ blackscythenim
 blackspide
 blackwidowink
 blackwidowinke
+blah_blah_blah
 blahbleblu
 blazex
 blewiskc
@@ -6494,6 +6498,7 @@ leenjewel
 legend19
 legend_irfan
 legendadarshplayer30
+legendsnip
 leibei
 leif.ander
 leminhthie
@@ -7740,6 +7745,7 @@ rubie.
 ruby2003
 rubykimma
 ruddytchib
+rudraksha
 rudramr2015
 rudrastudio
 ruffruff104
