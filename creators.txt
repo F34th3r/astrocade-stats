@@ -3,6 +3,7 @@
 .ASTRA_GAMES.
 .AZL78.
 .B.G.M
+.Lucifer_
 .foxy
 .thereyan
 .ymi5t
@@ -4123,6 +4124,7 @@ ZeroEffortDev
 ZeroXing
 Zerox.arman
 Zeshan_Ahmad
+ZestStudio
 Zeus.breh
 Zeyagaming
 Zezo1212
@@ -5280,6 +5282,7 @@ dongxoai94
 donnifaruq4083
 doodom
 doomking1993
+doooooo
 doordoxs
 doremon12
 dosrana
