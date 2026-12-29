@@ -1820,6 +1820,7 @@ JACK_IMMORTAL
 JACK_IMPERIUM
 JACK_INVINCIBLE
 JADBOSS1
+JANEE
 JANGRA5051
 JANNAT_IZ_KID1A5
 JAPANI
@@ -2556,6 +2557,7 @@ MultiAhad
 MumModeActivated
 Mureithi
 Muriloxbr5921
+MusaPlayxyz
 MusaPlayzyt
 Musaddiq
 Musakhan888
