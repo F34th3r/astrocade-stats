@@ -157,6 +157,7 @@ ASTROCRAFT09
 ASTROGAMEZ
 ASTROKIID
 ASTRONIX
+ASTRONIX..1
 ASTRONIX.TEAM
 ASTRONIX02
 ASTRONIX11
@@ -1256,6 +1257,7 @@ FazenD
 Fazzu
 Fbimatrix111
 Fdkeshsvd
+Fearfree
 FennecGames
 Ferpy
 FeyFond3744
@@ -2583,6 +2585,7 @@ N3w_9_98869
 N4RUTO
 NAEVIS
 NAITIKVERSE
+NAJEEE
 NAJEExDARINDA
 NARUTOIRAQI
 NAWAZISHQUDEER
@@ -4036,6 +4039,7 @@ Xx_Gamer_xX
 Xx_SHADOW_xX
 XxtonixX
 XxwinterxX.
+YAMI_KATANA
 YONKODZ
 YOXNXS
 YUN
@@ -8797,6 +8801,7 @@ yo3lthegamer
 yogi.rulis
 yohel
 yolandagar
+yongyang.y
 yoniandyu
 yoonchaee
 yoonsera
