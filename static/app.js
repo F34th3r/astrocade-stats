@@ -188,7 +188,7 @@
   }
 
   function creatorsTable(rows, me, windows, sort) {
-    if (!rows.length) return `<div class="empty">No creators yet.</div>`;
+    if (!rows.length) return `<div class="empty">No creator found.</div>`;
     const head = `<tr><th class="rank">#</th><th>Creator</th>${sortTh("Total plays", "plays", sort)}${winTh(windows, "d1", "gain", sort)}${winTh(windows, "d7", "gain_d7", sort)}<th class="r">Plays / hour</th>${sortTh("Followers", "followers", sort)}${sortTh("Games tracked", "games", sort)}<th>Top game</th></tr>`;
     const body = rows.map((c) => `
       <tr class="click ${c.username === me ? "mine" : ""}" data-creator="${esc(c.username)}">
@@ -590,7 +590,7 @@
     const q = encodeURIComponent($("#creatorsSearch").value.trim());
     const sort = $("#creatorsSort").value;
     const j = await api(`/api/creators?sort=${sort}&q=${q}&limit=${PAGE}&offset=${state.creatorsOffset}`);
-    $("#creatorsSub").textContent = `${fmt(j.total)} creators found so far. Ranked by their Astrocade total plays.`;
+    $("#creatorsSub").textContent = q ? `${fmt(j.total)} creator${j.total === 1 ? "" : "s"} with "${$("#creatorsSearch").value.trim()}" in the name` : `${fmt(j.total)} creators found so far. Ranked by their Astrocade total plays.`;
     $("#creatorsTable").innerHTML = windowNote(j.windows) + creatorsTable(j.rows, state.me, j.windows, sort);
     pager("#creatorsPager", j.total, state.creatorsOffset, (off) => { state.creatorsOffset = off; loadCreators(); });
   }
@@ -1234,7 +1234,7 @@
       $("#dcvFile").onchange = () => dShowFile(g, $("#dcvFile").value);
       $("#dcvFind").oninput = () => dPaint($("#dcvFind").value);
       if (dcv.path) dShowFile(g, dcv.path);
-    } catch (e) { $("#dcvText").textContent = e.message; }
+    } catch (e) { const t = $("#dcvText"); if (t) t.textContent = e.message; }
   }
   async function dShowFile(g, path) {
     dcv.path = path;
@@ -1852,7 +1852,7 @@
       }).catch(() => { const box = $("#lbBox"); if (box) box.textContent = "Could not load the leaderboard."; });
     }
     if (g.forecast && g.forecast.verdict !== "quiet") forecastChart("chGameOutlook", g.forecast.history, g.forecast.path, g.data_ts);
-    if (chartOrEmpty($("#chartGame").parentElement, g.series, 2, "Only one data point so far. The game is re-read every few hours, or every cycle if tracked live.")) lineChart("chartGame", g.series, "Plays");
+    if (chartOrEmpty($("#chartGame").parentElement, g.series, 2, g.limited ? "The website only carries this chart for the biggest games." : "Only one data point so far. The game is re-read every few hours, or every cycle if tracked live.")) lineChart("chartGame", g.series, "Plays");
     if (chartOrEmpty($("#chartGameHourly").parentElement, g.hourly, 1, "Hourly bars appear once data spans a full hour.")) barChart("chartGameHourly", g.hourly, "Plays");
     wireGameExtras(g);
     $("#trackToggle").onclick = async (e) => {
@@ -1866,7 +1866,10 @@
     openDrawer(`<div class="empty">Loading…</div>`);
     let c;
     try { c = await api(`/api/creator/${encodeURIComponent(name)}`); }
-    catch (e) { await api(`/api/report/${encodeURIComponent(name)}`); c = await api(`/api/creator/${encodeURIComponent(name)}`); }
+    catch (e) {
+      try { await api(`/api/report/${encodeURIComponent(name)}`); c = await api(`/api/creator/${encodeURIComponent(name)}`); }
+      catch (e2) { $("#drawerBody").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    }
     drawerGame = null;
     drawerCreator = c.username;
     const kpi = (label, value, sub = "") => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
@@ -1887,8 +1890,8 @@
         ${c.social && c.social.own_remixes ? kpi("Own remixes", fmt(c.social.own_remixes), `${compact(c.social.own_remix_plays)} plays`) : ""}
       </div>
       <div class="card"><div class="card-head"><h2>Total plays over time</h2></div><div class="chart-box"><canvas id="chartCreator"></canvas></div></div>
-      <div class="card"><div class="card-head"><h2>Games</h2><span class="muted small">${c.games.length} tracked</span></div>${gamesTable(c.games, { showCreator: false, startRank: 1, compactCols: true, windows: c.games_windows })}</div>`;
-    if (chartOrEmpty($("#chartCreator").parentElement, c.series, 2, "Only one data point so far.")) lineChart("chartCreator", c.series, "Total plays");
+      <div class="card"><div class="card-head"><h2>Games</h2><span class="muted small">${c.limited && c.games_total > c.games.length ? `the ${c.games.length} biggest of ${fmt(c.games_total)}` : `${c.games.length} tracked`}</span></div>${gamesTable(c.games, { showCreator: false, startRank: 1, compactCols: true, windows: c.games_windows })}</div>`;
+    if (chartOrEmpty($("#chartCreator").parentElement, c.series, 2, c.limited ? "The website only carries this chart for the 25 biggest creators and the ones on your watchlist." : "Only one data point so far.")) lineChart("chartCreator", c.series, "Total plays");
   }
 
   function openDrawer(html) {

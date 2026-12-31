@@ -42,6 +42,21 @@ def _thin_detail(d):
     return d
 
 
+def _creator_games(con, skip_games, skip_creators, top=5):
+    """{username: [[game_id, title, plays], ...]}: up to `top` biggest games per creator, leaving
+    out games that the page already has in full."""
+    out, seen = {}, {}
+    for u, gid, title, plays in con.execute(
+            "SELECT username, game_id, title, plays FROM games "
+            "WHERE username IS NOT NULL AND plays IS NOT NULL AND gone=0 ORDER BY plays DESC"):
+        if u in skip_creators or seen.get(u, 0) >= top:
+            continue
+        seen[u] = seen.get(u, 0) + 1
+        if gid not in skip_games:
+            out.setdefault(u, []).append([gid, title, plays])
+    return out
+
+
 def build_data(con, cfg):
     me = cfg["username"]
     cyc = cfg.get("cycle_minutes", 10)
@@ -51,7 +66,7 @@ def build_data(con, cfg):
                                                 "last_cycle": None, "next_cycle": None, "last_error": None})
     snap["status"] = snap["overview"]["status"]
     snap["categories"] = categories.overview(con, me, cyc)
-    _, crows, cwin = stats.creators_ranking(con, sort="plays", limit=1000000)
+    total_cr, crows, cwin = stats.creators_ranking(con, sort="plays", limit=1000000)
     snap["traffic"] = traffic.overview(con, (crows, cwin))
     snap["outlook"] = stats.outlook(con, me)
     snap["watchlist"] = stats.watch_overview(con, me)
@@ -76,12 +91,8 @@ def build_data(con, cfg):
     for r in stats.games_ranking(con, mine=True, limit=1000)[1]:
         pool[r["game_id"]] = r
     snap["games"] = {"total": total_games, "rows": list(pool.values()), "windows": gwin}
-    total_cr, crows2, cwin2 = stats.creators_ranking(con, sort="plays", limit=1500)
-    cpool = {r["username"]: r for r in crows2}
-    for sort in ("gain", "gain_d7", "followers", "games"):
-        for r in stats.creators_ranking(con, sort=sort, limit=300)[1]:
-            cpool.setdefault(r["username"], r)
-    snap["creators"] = {"total": total_cr, "rows": list(cpool.values()), "windows": cwin2}
+    # every tracked creator, so the search on the page finds all of them (not only the biggest)
+    snap["creators"] = {"total": total_cr, "rows": crows, "windows": cwin}
     try:  # creator economy (public data); never blocks the build
         from tracker import creators_insight
         snap["economy"] = creators_insight.build(con, me, cfg)
@@ -98,13 +109,16 @@ def build_data(con, cfg):
         d = stats.game_detail(con, gid)
         if d:
             details["games"][gid] = _thin_detail(d)
-    for name in [me] + [w["key"] for w in alerts.watchlist(con) if w["kind"] == "creator"] + [r["username"] for r in crows2[:25]]:
+    for name in [me] + [w["key"] for w in alerts.watchlist(con) if w["kind"] == "creator"] + [r["username"] for r in crows[:25]]:
         u = stats.find_creator(con, name)
         if u and u not in details["creators"]:
             c = stats.creator_detail(con, u)
             if c:
                 c["games"] = c["games"][:150]
                 details["creators"][u] = _thin_detail(c)
+    # the biggest games of every other creator, short form, so any creator found by search can be opened
+    have = {r["game_id"] for r in snap["games"]["rows"]}
+    details["creator_games"] = _creator_games(con, have, set(details["creators"]))
     snap["build_seconds"] = round(time.time() - t0, 1)
     return snap, details
 
@@ -131,8 +145,13 @@ SHIM = r"""
     followers: (a, b) => num(b.followers) - num(a.followers), games: (a, b) => num(b.games) - num(a.games),
     name: (a, b) => String(a.username).localeCompare(String(b.username)),
   };
+  // a game the page only has in short form: name and plays, everything else unknown
+  const shortGame = (username, x) => ({ limited: true, game_id: x[0], title: x[1], plays: x[2], username, slug: null, thumbnail: null, likes: null, shares: null, comments: null, remix_count: null,
+    h1: null, d1: null, d7: null, rate: null, rank: null, outlook: null, first_published: null, created_at: null, data_ts: S_TS });
+  let S_TS = null;
   async function answer(path, q, method) {
     const [S, D] = await DATA;
+    S_TS = S.generated;
     if (method !== "GET") return json({ error: NOT_HERE }, 403);
     if (path === "/api/overview") return json(S.overview);
     if (path === "/api/status") return json(S.status);
@@ -158,9 +177,10 @@ SHIM = r"""
     if (path === "/api/economy") return json(S.economy || { ready: false });
     if (path === "/api/creators") {
       let rows = S.creators.rows.slice();
-      const term = (q.get("q") || "").toLowerCase();
+      const term = (q.get("q") || "").trim().replace(/^@+/, "").toLowerCase();
       if (term) rows = rows.filter((r) => (r.username || "").toLowerCase().includes(term));
       rows.sort(csort[q.get("sort")] || csort.plays);
+      if (term) { const i = rows.findIndex((r) => r.username.toLowerCase() === term); if (i > 0) rows.unshift(rows.splice(i, 1)[0]); }
       const off = +q.get("offset") || 0, lim = +q.get("limit") || 50;
       return json({ total: term ? rows.length : S.creators.total, rows: rows.slice(off, off + lim), windows: S.creators.windows });
     }
@@ -170,12 +190,21 @@ SHIM = r"""
       if (d) return json(d);
       const r = S.games.rows.find((x) => x.game_id === m[1]);
       if (r) return json(Object.assign({ series: [], hourly: [], charts: [], windows: S.games.windows, extra: {}, remix: {}, forecast: null }, r));
-      return json({ error: "This game is not in the snapshot." }, 404);
+      for (const u in D.creator_games || {}) {
+        const x = D.creator_games[u].find((y) => y[0] === m[1]);
+        if (x) return json(Object.assign({ series: [], hourly: [], charts: [], windows: S.games.windows, extra: {}, remix: {}, forecast: null }, shortGame(u, x)));
+      }
+      return json({ error: "This game's details are not on the website." }, 404);
     }
     if ((m = path.match(/^\/api\/creator\/([^/]+)$/))) {
       const name = decodeURIComponent(m[1]);
       const d = D.creators[name] || Object.values(D.creators).find((c) => c.username.toLowerCase() === name.toLowerCase());
-      return d ? json(d) : json({ error: "This creator's details are not in the snapshot." }, 404);
+      if (d) return json(d);
+      const r = S.creators.rows.find((x) => x.username.toLowerCase() === name.toLowerCase());
+      if (!r) return json({ error: "The tracker doesn't know this creator yet." }, 404);
+      const own = S.games.rows.filter((g) => g.username === r.username);
+      const games = own.concat(((D.creator_games || {})[r.username] || []).map((x) => shortGame(r.username, x))).sort(sorters.plays);
+      return json(Object.assign({}, r, { limited: true, games_total: r.games, games, games_windows: S.games.windows, windows: S.creators.windows, creators_total: S.creators.total, series: [], hourly: [], social: null, outlook: {} }));
     }
     return json({ error: NOT_HERE }, 404);
   }
