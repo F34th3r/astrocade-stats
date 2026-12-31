@@ -155,6 +155,24 @@ class Series:
         return round(self.t[i - 1] + (self.t[i] - self.t[i - 1]) * ((level - a) / (b - a) if b > a else 1))
 
 
+def without_removed(rows):
+    """A creator's total falls when a game is deleted. If it stays lower, take the missing plays out
+    of the older readings too, so the growth around that moment is right and the end is today's total.
+    Short dips are only an older cached answer and are left to Series."""
+    rows = sorted((int(t), v) for t, v in rows if v is not None)
+    out, best = [], None
+    for i, (t, v) in enumerate(rows):
+        if best is not None and v < best - 500:
+            later = [x for a, x in rows[i:] if a - t <= 4 * HOUR]
+            if len(later) > 1 and rows[-1][0] - t > 4 * HOUR and max(later) < best - (best - v) * 0.5:
+                gap = best - v
+                out = [(a, max(0, x - gap)) for a, x in out]
+                best = v
+        best = v if best is None else max(best, v)
+        out.append((t, v))
+    return out
+
+
 def midnight(ts, shift=0):
     d = datetime.fromtimestamp(ts, TZ).date() + timedelta(days=shift)
     return int(datetime(d.year, d.month, d.day, tzinfo=TZ).timestamp())
@@ -280,10 +298,10 @@ def build(con, cfg):
             ph.append((t, v))
             fh.append((t, f))
         u = p["user"]
-        total = max(num(u.get("totalPlays")), max((v for _, v in ph if v), default=0))
+        total = num(u.get("totalPlays")) or max(ph)[1]
         ph.append((now, total))
         fh.append((now, num(u.get("followerCount"))))
-        s = Series(ph)
+        s = Series(without_removed(ph))
         pseries.append(s)
         fd = sorted((t, v) for t, v in fh if v is not None)
         fseries.append(fd)
