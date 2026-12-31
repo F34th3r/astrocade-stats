@@ -24,3 +24,10 @@ secret, so reading or copying the repo gives no data. Details: `tracker/access.p
 
 Your PC tracker reads the encrypted raw files when `data/pc_key.txt` holds the value of the `PC_KEY`
 secret (a key you chose; the workflow encrypts the raw files with it).
+
+## Astro Squad
+
+`squad/` is a second website, public and without a code: https://f34th3r.github.io/astrocade-stats/squad/
+It follows the creators in `squad/config.json`. Every run of the workflow writes their history
+(`squad/build.py`), and the page itself asks Astrocade for live numbers once a minute. Only public
+numbers of those creators may go into it, and nothing about individual players.

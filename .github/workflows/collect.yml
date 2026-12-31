@@ -5,7 +5,7 @@ on:
     - cron: "7,37 * * * *"       # every 30 minutes (off the busy :00/:30); every 2 hours it reads all creators
   push:
     branches: [main]
-    paths: ["access/grants/**", "astro-menu/**"]  # a new or revoked access code, or an Astro Menu change: rebuild the website right away
+    paths: ["access/grants/**", "astro-menu/**", "squad/**"]  # a new or revoked access code, or an Astro Menu change: rebuild the website right away
   workflow_dispatch:
     inputs:
       mode:
@@ -122,6 +122,10 @@ jobs:
           files=$(ls out/*.jsonl.gz 2>/dev/null || true)
           python3 build_site.py $files
 
+      - name: Build Astro Squad (public page for the four creators in squad/config.json)
+        continue-on-error: true   # it must never stop the locked website
+        run: python3 squad/build.py site/squad
+
       - name: Save the database (encrypted)
         if: always() && hashFiles('data/astrocade.db') != ''
         run: |
@@ -158,6 +162,7 @@ jobs:
       - name: Last check before publishing
         run: |
           test -f site/access.json || { echo "site is not locked"; exit 1; }
+          if [ -d site/squad ]; then ls site/squad; fi
           if ls site/*.json | grep -v 'site/access.json'; then echo "readable data in site/"; exit 1; fi
 
       - uses: actions/configure-pages@v5

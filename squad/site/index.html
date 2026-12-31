@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Astro Squad: four Astrocade creators, live</title>
+<meta name="description" content="Live plays, history, games, fans and records of featherr, cardsharkg, VibeCreAI and LegendaryBlitz on Astrocade.">
+<meta property="og:title" content="Astro Squad">
+<meta property="og:description" content="featherr, cardsharkg, VibeCreAI and LegendaryBlitz on Astrocade, live.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://f34th3r.github.io/astrocade-stats/squad/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#E6EAF2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121829" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/anybody-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem("squad-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="#live">Astro Squad</a>
+  <nav id="nav" aria-label="Sections"></nav>
+  <div class="top-right">
+    <span id="status" class="status" role="status">Loading</span>
+    <button id="theme" class="icon-btn" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+  </div>
+</header>
+<main id="main" tabindex="-1"><p class="loading">Loading the numbers…</p></main>
+<footer class="foot">
+  <p id="footInfo"></p>
+  <p>Built from the public numbers on <a href="https://www.astrocade.com" target="_blank" rel="noopener">astrocade.com</a>. A fan project, not made by Astrocade.</p>
+</footer>
+<dialog id="sheet" aria-label="Game details"><div id="sheetBody"></div></dialog>
+<div id="tip" role="tooltip" hidden></div>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
