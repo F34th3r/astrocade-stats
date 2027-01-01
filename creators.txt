@@ -2924,6 +2924,7 @@ PixelBlazeX
 PixelKafka
 PixelNomadStudio
 Pixel_Princess
+Pixel_paradise
 Pixie_The_T_REX
 PixlePrincess
 PizzaLord
@@ -8431,6 +8432,7 @@ tahsin20
 tailissn
 taimouroou
 taishan
+taiyi
 takoura
 takshay
 taktaki
